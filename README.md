@@ -126,6 +126,14 @@ GIF:
 
     agg paris.cast paris.gif
 
+Without installing agg, Docker makes the GIF from the same options:
+
+    docker build --target gif -t juniper-gif .
+    docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/out" juniper-gif \
+        --tour --scene paris --fps 24 --frames 720 --size 200x56
+
+It writes `juniper.gif` into the folder it is run from.
+
 A recording holds the text of every frame, so a large picture makes a
 large file: about 1 MB for a second of 200 by 56 characters.
 
