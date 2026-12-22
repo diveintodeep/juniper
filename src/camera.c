@@ -221,6 +221,7 @@ View tour_view(const Tour *t, const Subject *s, View user) {
     view.elevation = fmax(fmin(view.elevation, LOWEST),
                           view.elevation + user.elevation - DEFAULT_VIEW.elevation);
     view.distance = fmax(NEAREST, view.distance + user.distance - DEFAULT_VIEW.distance);
+    view.zoom *= user.zoom / DEFAULT_VIEW.zoom;
     view.stay_on_road = shot->stay_on_road;
     return view;
 }

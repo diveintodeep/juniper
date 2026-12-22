@@ -1,5 +1,6 @@
 // The settings file and the command line. See settings.h.
 
+#include "files.h"
 #include "settings.h"
 
 #include <errno.h>
@@ -114,6 +115,17 @@ static int set_record(const char *value, Options *o, Controls *c) {
     o->record = value;
     return *value != 0;
 }
+// The folder is kept here, with a "~" at its beginning written out as the
+// user's home folder: the shell does that only on the command line.
+static int set_save_folder(const char *value, Options *o, Controls *c) {
+    (void)c;
+    static char folder[1024];
+    const char *home = getenv("HOME");
+    int at_home = home && value[0] == '~' && (value[1] == '/' || !value[1]);
+    int length = snprintf(folder, sizeof folder, "%s%s", at_home ? home : "", at_home ? value + 1 : value);
+    o->save_folder = folder;
+    return *value && length < (int)sizeof folder;
+}
 static int set_size(const char *value, Options *o, Controls *c) {
     (void)c;
     return sscanf(value, "%dx%d", &o->columns, &o->rows) == 2;
@@ -158,6 +170,7 @@ static const char *usual_camera_lag(void) {
     snprintf(text, sizeof(text), "%g", USUAL_CAMERA_LAG);
     return text;
 }
+static const char *usual_save_folder(void) { return USUAL_SAVE_FOLDER; }
 static const char *usual_scene_seconds(void) {
     static char text[16];
     snprintf(text, sizeof(text), "%g", SHUFFLE_SECONDS);
@@ -177,6 +190,7 @@ static const Setting SETTINGS[] = {
     {"threads", "a whole number, 1 or above", 1, set_threads, usual_threads},
     {"fps", "a whole number, 1 or above", 1, set_fps, usual_fps},
     {"camera-lag", "a number of seconds, 0 or above", 1, set_camera_lag, usual_camera_lag},
+    {"save-folder", "the name of a folder", 1, set_save_folder, usual_save_folder},
     {"seed", "a number", 0, set_seed, NULL},
     {"frames", "a number", 0, set_frames, NULL},
     {"size", "a size like 120x40", 0, set_size, NULL},
@@ -253,13 +267,8 @@ static int usual_path(char *path) {
 // name and then renamed, so that a file is never there half written.
 // Without leave to write there, there is no file, and that is fine.
 static void write_settings(const char *path) {
-    char folder[PATH_ROOM], draft[PATH_ROOM + 32];
-    strcpy(folder, path);
-    for (char *slash = strchr(folder + 1, '/'); slash; slash = strchr(slash + 1, '/')) {
-        *slash = 0;
-        mkdir(folder, 0755); // it may be there already
-        *slash = '/';
-    }
+    char draft[PATH_ROOM + 32];
+    make_folders(path);
     snprintf(draft, sizeof(draft), "%s.%ld", path, (long)getpid());
     FILE *out = fopen(draft, "w");
     if (!out) return;
@@ -390,6 +399,9 @@ static void print_help(FILE *out, const char *program) {
             "                 side of the car\n"
             "  --frames N     simulate N frames, print the last one and exit\n"
             "  --size WxH     size in characters (default: the terminal size)\n"
+            "  --save-folder DIR  where pictures saved with \"s\" go, and a --record\n"
+            "                 FILE named without a folder (default: the folder the\n"
+            "                 program runs in). It is made if it is missing\n"
             "  --record FILE  with --frames N: show nothing, and write all N frames to\n"
             "                 FILE as a recording that asciinema plays and its \"agg\"\n"
             "                 turns into a GIF. Every frame is in it, however long\n"
@@ -437,7 +449,11 @@ static void print_help(FILE *out, const char *program) {
             "  v              autonomy view on/off\n"
             "  + / -          raise or lower the cruise speed by 9 km/h (%.0f to %.0f)\n"
             "  r              reset the view\n"
-            "  space          pause\n"
+            "  space, p       pause: the camera still moves, and the picture says how\n"
+            "  z / x          a longer or a shorter lens\n"
+            "  h              the text over the picture on/off\n"
+            "  s              save the picture as juniper-SEED-N.cast, a recording of\n"
+            "                 one frame, in the folder the program runs in\n"
             "  q              quit\n",
             MIN_CRUISE * 3.6, MAX_CRUISE * 3.6);
 }

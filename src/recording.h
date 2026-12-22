@@ -9,7 +9,8 @@
 // such a file, and its "agg" turns it into a GIF.
 
 // Begin a recording in the file `path` of a terminal of `columns` by `rows`.
-// Returns NULL if the file cannot be written.
+// The folders it is in are made if they are missing. Returns NULL if the
+// file cannot be written.
 FILE *start_recording(const char *path, int columns, int rows);
 
 // Add what was `written`, `length` bytes of it, `seconds` into the recording.

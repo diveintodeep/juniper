@@ -14,6 +14,10 @@ static const double SHUFFLE_SECONDS = 90, WEATHER_SECONDS = 150;
 // of the processor, and move less smoothly.
 enum { USUAL_FPS = 30 };
 
+// Where pictures and recordings are saved unless told otherwise: the folder
+// the program runs in.
+#define USUAL_SAVE_FOLDER "."
+
 // How long, in seconds, the camera behind the car takes to turn the way the
 // car has turned, unless told otherwise. Longer, and bends swing the far
 // background less, and show more of the side of the car.
@@ -32,6 +36,9 @@ typedef struct {
     int cut;   // asked for: go on to the tour's next shot now
     int autonomy; // draw what the driving logic sees and plans
     int paused, quit;
+    int hide_text; // nothing is written over the picture
+    int save;      // asked for: save the picture as it is now
+    int touched;   // the camera was moved since this was last cleared
     int drag_x, drag_y; // last mouse cell while dragging
 } Controls;
 
@@ -46,6 +53,7 @@ typedef struct {
     int timing; // report at the end how long a frame took
     double scene_seconds; // with a random scene, how long to stay in one
     int fps; // frames a second
+    const char *save_folder; // where pictures go, and a recording named without a folder
     const char *record; // the file to record the frames in instead of showing them, or NULL
     double camera_lag; // seconds the camera behind the car trails the car's heading by
 } Options;

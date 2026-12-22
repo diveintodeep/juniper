@@ -71,6 +71,10 @@ as yourself so the file it writes there is yours:
     docker run -it --rm --user "$(id -u):$(id -g)" \
         -v ~/.config/juniper:/config/juniper juniper --tour
 
+To keep the pictures saved with `s`, give it the folder to save them in:
+
+    docker run -it --rm --user "$(id -u):$(id -g)" -v "$PWD:/out" juniper
+
 The screensaver does not run from the image; see
 [As a screensaver](#as-a-screensaver).
 
@@ -108,7 +112,10 @@ While it runs:
 | `v` | autonomy view on or off |
 | `+` / `-` | raise or lower the cruise speed |
 | `r` | reset the view |
-| space | pause |
+| space, `p` | pause: the camera still moves, and the keys are listed at the foot of the picture |
+| `z` / `x` | a longer or a shorter lens |
+| `h` | the text over the picture on or off |
+| `s` | save the picture |
 | `q` | quit |
 
 ## Record it
@@ -133,6 +140,22 @@ Without installing agg, Docker makes the GIF from the same options:
         --tour --scene paris --fps 24 --frames 720 --size 200x56
 
 It writes `juniper.gif` into the folder it is run from.
+
+## Take a picture
+
+Pause with space or `p`. The camera still moves: drag to turn it round the
+car, turn the wheel for the distance, press `z` and `x` for a longer or a
+shorter lens, `h` to take the text off the picture. `s` saves the picture as
+it is, without the list of keys at its foot, as `juniper-SEED-1.cast`, then
+`-2` and so on, in the folder the program runs in, or in the folder that
+`--save-folder DIR` or `save-folder = ~/Pictures/juniper` in the settings
+file names; a `--record FILE` named without a folder goes there too. It is
+a recording of one frame,
+in the same format as `--record` writes. agg makes a GIF of it:
+
+    agg juniper-12-1.cast picture.gif
+
+or, with Docker, `docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/out" juniper-gif juniper-12-1.cast`.
 
 A recording holds the text of every frame, so a large picture makes a
 large file: about 1 MB for a second of 200 by 56 characters.

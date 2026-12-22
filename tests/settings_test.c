@@ -110,6 +110,14 @@ int main(void) {
     write_file("record = drive.cast\n");
     expect(run(&o, &c, NULL, 0) == 1, "the file cannot ask for a recording");
     write_file("");
+    const char *save[] = {"--save-folder", "/tmp/drives"};
+    expect(run(&o, &c, save, 2) == -1 && !strcmp(o.save_folder, "/tmp/drives"), "--save-folder names the folder");
+    write_file("save-folder = ~/drives\n");
+    char at_home[700];
+    snprintf(at_home, sizeof(at_home), "%s/drives", getenv("HOME"));
+    expect(run(&o, &c, NULL, 0) == -1 && !strcmp(o.save_folder, at_home),
+           "the file names the folder, a ~ standing for the home folder");
+    write_file("");
     const char *random[] = {"--scene", "random"};
     expect(run(&o, &c, random, 2) == -1 && c.shuffle, "a random scene on the command line");
 

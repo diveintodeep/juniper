@@ -241,7 +241,7 @@ typedef struct {
     int size, bold;
     int top, left;
 } Label;
-enum { MOST_LABELS = 3 };
+enum { MOST_LABELS = 4 };
 
 static Area label_area(const Label *l) {
     if (l->size) return lettering_area(l->text, l->style, l->top, l->left, l->size);
@@ -254,13 +254,84 @@ static void print_label(const Label *l, FILE *out) {
                 l->text + l->bold);
 }
 
+// The picture as text in `text`, which has room for it, with the cells of
+// the `count` labels `over` it left out. Returns its length.
+static size_t picture_text(const Picture *p, int columns, int rows, const Label *over, int count, char *text) {
+    Area kept[MOST_LABELS];
+    for (int k = 0; k < count; k++) kept[k] = label_area(&over[k]);
+    return picture_to_text(p, sample_color, columns, rows, kept, count, text);
+}
+
+// Write a frame, the picture as text and the labels over it, to `out`.
+static void put_frame(FILE *out, const char *text, size_t length, const Label *over, int count) {
+    fwrite(text, 1, length, out);
+    for (int k = 0; k < count; k++) print_label(&over[k], out);
+    fflush(out);
+}
+
+// Add such a frame to a recording, `seconds` into it. Returns 0 if there is
+// no memory for it.
+static int record_picture(FILE *recording, double seconds, const char *text, size_t length,
+                          const Label *over, int count) {
+    char *taken = NULL;
+    size_t taken_length = 0;
+    FILE *out = open_memstream(&taken, &taken_length);
+    if (!out) return 0;
+    put_frame(out, text, length, over, count);
+    fclose(out);
+    record_frame(recording, seconds, taken, taken_length);
+    free(taken);
+    return 1;
+}
+
+// Where the file `name` is saved: where it says, if it names a folder, and
+// else in the folder that pictures and recordings go to.
+enum { PATH_LENGTH = 1200 };
+static void saved_path(const Options *o, const char *name, char *path) {
+    if (strchr(name, '/')) snprintf(path, PATH_LENGTH, "%s", name);
+    else snprintf(path, PATH_LENGTH, "%s/%s", o->save_folder, name);
+}
+
+// Save such a frame as a recording of its own, in a file of that folder that
+// is not there yet: juniper-SEED-1.cast, then -2 and so on. Says in `notice`
+// what became of it.
+static void save_picture(const Options *o, int columns, int rows, const char *text, size_t length,
+                         const Label *over, int count, char *notice, size_t size) {
+    char name[64], path[PATH_LENGTH];
+    int number = 0;
+    do {
+        snprintf(name, sizeof name, "juniper-%u-%d.cast", o->seed, ++number);
+        saved_path(o, name, path);
+    } while (access(path, F_OK) == 0);
+    FILE *recording = start_recording(path, columns, rows);
+    int taken = recording && record_picture(recording, 0, text, length, over, count);
+    int whole = recording && end_recording(recording);
+    snprintf(notice, size, taken && whole ? " saved %s " : " could not write %s ", path);
+}
+
+// What the keys do that matter while the drive is paused: shown then, at the
+// foot of the picture, once the camera has been still for GUIDE_AFTER
+// seconds. What is said about a saved picture stays for NOTICE_SECONDS.
+static const char *const GUIDE =
+    " PAUSED   p: resume   drag, arrows: turn   wheel: distance   z x: lens   h: text   s: save picture ";
+static const double GUIDE_AFTER = 0.6, NOTICE_SECONDS = 3;
+
+// `text` as a line at the foot of a picture of `columns` by `rows`.
+static Label foot_label(const char *text, int columns, int rows) {
+    Label l = {.top = rows, .left = 1};
+    snprintf(l.text, sizeof l.text, "%.*s", columns, text);
+    return l;
+}
+
 // What is written over the picture, in the order to print it: the place's
 // name in the top right corner in its own lettering, unless it is hidden or
 // the terminal is too narrow for it, and the readouts at the top left: the status and, in
 // the autonomy view, the plan under it. The readouts are lettered large if
 // all of them fit left of the name, or in the whole width if it is hidden, and are plain text if any does not;
-// plain, they lie over the name where they meet. Returns how many there are.
+// plain, they lie over the name where they meet. Returns how many there are:
+// none if the text is hidden.
 static int labels(const Journey *j, const Controls *c, const Options *o, int columns, Label *out) {
+    if (c->hide_text) return 0;
     const Scene *scene = j->world.scene;
     int count = 0, room = title_left(scene->name, &scene->lettering, columns, o->compact_title);
     if (o->hide_title) room = columns;
@@ -291,7 +362,7 @@ int main(int argc, char **argv) {
     // Two copies started in the same second still get different drives.
     Options options = {.seed = (unsigned)time(NULL) ^ (unsigned)getpid() * 0x9E3779B1u,
                        .scene_seconds = SHUFFLE_SECONDS, .fps = USUAL_FPS,
-                       .camera_lag = USUAL_CAMERA_LAG};
+                       .camera_lag = USUAL_CAMERA_LAG, .save_folder = USUAL_SAVE_FOLDER};
     Controls controls = {.view = DEFAULT_VIEW, .cruise = DEFAULT_CRUISE};
     int status = read_settings(argc, argv, &options, &controls);
     if (status >= 0) return status;
@@ -307,16 +378,20 @@ int main(int argc, char **argv) {
     struct { double drawing, text; int frames; } timing = {0}; // seconds spent, for --timing
     int interactive = options.frame_limit == 0;
     FILE *recording = NULL;
+    char record_path[PATH_LENGTH] = "";
     if (options.record) {
+        saved_path(&options, options.record, record_path);
         int columns, rows;
         picture_size(&options, &columns, &rows);
         if (interactive) fprintf(stderr, "--record needs --frames N: how many frames to record\n");
-        else if (!(recording = start_recording(options.record, columns, rows))) perror(options.record);
+        else if (!(recording = start_recording(record_path, columns, rows))) perror(record_path);
         if (!recording) return 1;
     }
     if (interactive) setup_terminal();
 
     double last = now_seconds();
+    double still = 0, notice_left = 0; // seconds the camera has been still, and that `notice` stays
+    char notice[PATH_LENGTH + 32] = "";
     for (int tick = 0; interactive || tick < options.frame_limit; tick++) {
         int columns, rows;
         picture_size(&options, &columns, &rows);
@@ -325,6 +400,9 @@ int main(int argc, char **argv) {
 
         handle_input(&controls);
         if (controls.quit) break;
+        still = controls.touched ? 0 : still + dt;
+        notice_left -= dt;
+        controls.touched = 0;
         advance(&journey, &controls, frame.eye, dt);
 
         double started = now_seconds();
@@ -338,26 +416,23 @@ int main(int argc, char **argv) {
         double drawn = now_seconds();
         Picture picture = {&frame, &journey.world};
         Label over[MOST_LABELS];
-        Area kept[MOST_LABELS];
         int label_count = labels(&journey, &controls, &options, columns, over);
-        for (int k = 0; k < label_count; k++) kept[k] = label_area(&over[k]);
-        size_t length = picture_to_text(&picture, sample_color, columns, rows, kept, label_count, text);
+        if (controls.save) {
+            // The picture as it is, without the guide.
+            size_t length = picture_text(&picture, columns, rows, over, label_count, text);
+            save_picture(&options, columns, rows, text, length, over, label_count, notice, sizeof notice);
+            notice_left = NOTICE_SECONDS;
+            controls.save = 0;
+        }
+        if (notice_left > 0) over[label_count++] = foot_label(notice, columns, rows);
+        else if (controls.paused && still > GUIDE_AFTER) over[label_count++] = foot_label(GUIDE, columns, rows);
+        size_t length = picture_text(&picture, columns, rows, over, label_count, text);
         timing.drawing += drawn - started;
         timing.text += now_seconds() - drawn;
         timing.frames++;
         if (!shown) continue;
-        // A frame goes to the terminal, or into memory and from there into the recording.
-        char *taken = NULL;
-        size_t taken_length = 0;
-        FILE *out = recording ? open_memstream(&taken, &taken_length) : stdout;
-        if (!out) break;
-        fwrite(text, 1, length, out);
-        for (int k = 0; k < label_count; k++) print_label(&over[k], out);
-        fflush(out);
-        if (!recording) continue;
-        fclose(out);
-        record_frame(recording, (double)tick / options.fps, taken, taken_length);
-        free(taken);
+        if (!recording) put_frame(stdout, text, length, over, label_count);
+        else if (!record_picture(recording, (double)tick / options.fps, text, length, over, label_count)) break;
     }
 
     if (interactive) {
@@ -367,9 +442,9 @@ int main(int argc, char **argv) {
         printf("\x1b[0m\n");
     } else if (end_recording(recording)) {
         printf("recorded %d frames, %.1f seconds, in %s\n", timing.frames,
-               (double)timing.frames / options.fps, options.record);
+               (double)timing.frames / options.fps, record_path);
     } else {
-        fprintf(stderr, "%s could not be written whole\n", options.record);
+        fprintf(stderr, "%s could not be written whole\n", record_path);
         return 1;
     }
     if (options.timing && timing.frames)

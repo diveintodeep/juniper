@@ -2,7 +2,10 @@
 
 #include "recording.h"
 
+#include "files.h"
+
 FILE *start_recording(const char *path, int columns, int rows) {
+    make_folders(path);
     FILE *recording = fopen(path, "w");
     if (!recording) return NULL;
     // The picture is drawn for a black terminal, and without a cursor on it.

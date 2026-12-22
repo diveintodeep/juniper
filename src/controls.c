@@ -50,6 +50,10 @@ void setup_terminal(void) {
 // --- Controls ---------------------------------------------------------------
 
 
+// A press of z or x changes the lens by this factor, up to as long a lens
+// as the tour's longest.
+static const double LENS_FACTOR = 1.15, LONGEST_LENS = 6;
+
 static void orbit(View *view, double columns, double rows) {
     view->azimuth -= columns * DRAG_SENSITIVITY;
     // A cell is about twice as tall as it is wide. Stay above the ground.
@@ -62,6 +66,7 @@ static void handle_mouse(Controls *c, int button, int x, int y) {
     if (button == 64) c->view.distance = clamp(c->view.distance * ZOOM_FACTOR, 4, 60);
     if (button == 65) c->view.distance = clamp(c->view.distance / ZOOM_FACTOR, 4, 60);
     if (button == 32) orbit(&c->view, x - c->drag_x, y - c->drag_y);
+    c->touched = 1;
     c->drag_x = x;
     c->drag_y = y;
 }
@@ -75,7 +80,13 @@ static void handle_key(Controls *c, char key) {
     if (key == 't') c->tour = !c->tour;
     if (key == 'n') c->cut = 1;
     if (key == 'v') c->autonomy = !c->autonomy;
-    if (key == ' ') c->paused = !c->paused;
+    if (key == ' ' || key == 'p') c->paused = !c->paused;
+    if (key == 'h') c->hide_text = !c->hide_text;
+    if (key == 's') c->save = 1;
+    if (key == 'z' || key == 'x') {
+        c->view.zoom = clamp(key == 'z' ? c->view.zoom * LENS_FACTOR : c->view.zoom / LENS_FACTOR, 1, LONGEST_LENS);
+        c->touched = 1;
+    }
     if (key == '+' || key == '=') c->cruise = clamp(c->cruise + 2.5, MIN_CRUISE, MAX_CRUISE);
     if (key == '-') c->cruise = clamp(c->cruise - 2.5, MIN_CRUISE, MAX_CRUISE);
 }
@@ -85,6 +96,7 @@ static void handle_arrow(Controls *c, char arrow) {
     if (arrow == 'B') orbit(&c->view, 0, -2);
     if (arrow == 'C') orbit(&c->view, -4, 0);
     if (arrow == 'D') orbit(&c->view, 4, 0);
+    c->touched = 1;
 }
 
 // Apply everything the user typed or did with the mouse since the last frame.

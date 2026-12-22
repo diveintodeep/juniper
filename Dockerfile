@@ -1,12 +1,17 @@
 # juniper in a terminal, without installing anything:
 #   docker build -t juniper .
 #   docker run -it --rm juniper --tour
+# To keep the pictures saved with "s", run it as yourself in a folder of yours:
+#   docker run -it --rm --user "$(id -u):$(id -g)" -v "$PWD:/out" juniper
 #
 # A GIF of a drive, without installing anything either:
 #   docker build --target gif -t juniper-gif .
 #   docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/out" juniper-gif \
 #       --tour --scene paris --fps 24 --frames 360 --size 200x56
-# which writes juniper.gif into the folder it is run from.
+# which writes juniper.gif into the folder it is run from. Or of a picture
+# saved there with "s":
+#   docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/out" juniper-gif juniper-12-1.cast
+# which writes juniper-12-1.gif beside it.
 #
 # See README.md for the settings file. The screensaver does not run from
 # here: it draws on the screen of the machine, so it is installed there.
@@ -41,6 +46,10 @@ COPY --from=build /src/juniper /usr/local/bin/juniper
 # so that the program can make the file for whichever user runs it.
 ENV XDG_CONFIG_HOME=/config
 RUN mkdir -m 1777 /config
+# The program runs in /out, where it saves pictures: a folder of the machine
+# given to the container there keeps them. Anyone may write there too.
+RUN mkdir -m 1777 /out
+WORKDIR /out
 # Everything after the image name is an option of juniper.
 ENTRYPOINT ["juniper"]
 
@@ -61,20 +70,28 @@ FROM run AS gif
 RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=agg /agg /usr/local/bin/agg
-# Records the drive that the options describe, which must say how long it is
-# with --frames N, and turns the recording into /out/juniper.gif. The text is
-# small, as on a screen it fills: the GIF is about 3.6 pixels wide for a
-# character, 730 for 200 of them.
+# Given the name of a recording in /out, as of a picture saved with "s",
+# turns it into a GIF beside it. Given options of juniper instead, which must
+# say how long the drive is with --frames N, records that drive and turns it
+# into /out/juniper.gif. The text is small, as on a screen it fills: the GIF
+# is about 3.6 pixels wide for a character, 730 for 200 of them.
 COPY --chmod=755 <<'EOF' /usr/local/bin/juniper-gif
 #!/bin/sh
 set -e
-recording=$(mktemp)
-juniper --record "$recording" "$@"
-agg --quiet --font-family "DejaVu Sans Mono" --font-size 6 "$recording" /out/juniper.gif
-rm "$recording"
+to_gif() { agg --quiet --font-family "DejaVu Sans Mono" --font-size 6 "$1" "$2"; }
+case "$1" in
+*.cast)
+    to_gif "/out/$1" "/out/${1%.cast}.gif"
+    ;;
+*)
+    recording=$(mktemp)
+    juniper --record "$recording" "$@"
+    to_gif "$recording" /out/juniper.gif
+    rm "$recording"
+    ;;
+esac
 EOF
-# The folder the GIF is written into: give the container one of yours for it.
-VOLUME /out
+# The GIF is written into /out: give the container a folder of yours for it.
 ENTRYPOINT ["juniper-gif"]
 
 # What "docker build ." makes when no stage is asked for: the program alone.
