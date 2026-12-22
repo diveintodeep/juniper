@@ -28,6 +28,7 @@
 #include "settings.h"
 #include "deck.h"
 #include "draw.h"
+#include "recording.h"
 #include "driving.h"
 #include "picture.h"
 #include "scenery.h"
@@ -247,9 +248,9 @@ static Area label_area(const Label *l) {
     return (Area){l->top, l->left, 1, (int)strlen(l->text)};
 }
 
-static void print_label(const Label *l) {
-    if (l->size) letter(l->text, l->style, l->top, l->left, l->size);
-    else printf("\x1b[%d;%dH\x1b[0;1m%.*s\x1b[0;2m%s\x1b[0m", l->top, l->left, l->bold, l->text,
+static void print_label(const Label *l, FILE *out) {
+    if (l->size) letter(out, l->text, l->style, l->top, l->left, l->size);
+    else fprintf(out, "\x1b[%d;%dH\x1b[0;1m%.*s\x1b[0;2m%s\x1b[0m", l->top, l->left, l->bold, l->text,
                 l->text + l->bold);
 }
 
@@ -305,6 +306,14 @@ int main(int argc, char **argv) {
     char *text = NULL;
     struct { double drawing, text; int frames; } timing = {0}; // seconds spent, for --timing
     int interactive = options.frame_limit == 0;
+    FILE *recording = NULL;
+    if (options.record) {
+        int columns, rows;
+        picture_size(&options, &columns, &rows);
+        if (interactive) fprintf(stderr, "--record needs --frames N: how many frames to record\n");
+        else if (!(recording = start_recording(options.record, columns, rows))) perror(options.record);
+        if (!recording) return 1;
+    }
     if (interactive) setup_terminal();
 
     double last = now_seconds();
@@ -322,8 +331,8 @@ int main(int argc, char **argv) {
         Subject filmed = subject(&journey);
         aim_camera(&frame, &filmed, camera_view(&controls, &journey));
         // Offline only the last frame is shown, so only it is drawn, unless
-        // the drawing is what is being timed.
-        int shown = interactive || tick == options.frame_limit - 1;
+        // the frames are being recorded or the drawing is what is being timed.
+        int shown = interactive || recording || tick == options.frame_limit - 1;
         if (!shown && !options.timing) continue;
         draw_world(&frame, &journey.world, &journey.ego, journey.cars, journey.air, controls.autonomy);
         double drawn = now_seconds();
@@ -337,16 +346,31 @@ int main(int argc, char **argv) {
         timing.text += now_seconds() - drawn;
         timing.frames++;
         if (!shown) continue;
-        fwrite(text, 1, length, stdout);
-        for (int k = 0; k < label_count; k++) print_label(&over[k]);
-        fflush(stdout);
+        // A frame goes to the terminal, or into memory and from there into the recording.
+        char *taken = NULL;
+        size_t taken_length = 0;
+        FILE *out = recording ? open_memstream(&taken, &taken_length) : stdout;
+        if (!out) break;
+        fwrite(text, 1, length, out);
+        for (int k = 0; k < label_count; k++) print_label(&over[k], out);
+        fflush(out);
+        if (!recording) continue;
+        fclose(out);
+        record_frame(recording, (double)tick / options.fps, taken, taken_length);
+        free(taken);
     }
 
     if (interactive) {
         restore_terminal();
         printf("seed %u\n", options.seed); // to drive this road again: --seed
-    } else {
+    } else if (!recording) {
         printf("\x1b[0m\n");
+    } else if (end_recording(recording)) {
+        printf("recorded %d frames, %.1f seconds, in %s\n", timing.frames,
+               (double)timing.frames / options.fps, options.record);
+    } else {
+        fprintf(stderr, "%s could not be written whole\n", options.record);
+        return 1;
     }
     if (options.timing && timing.frames)
         fprintf(stderr, "%d frames of %d by %d characters: %.2f ms a frame to draw, %.2f ms to turn into text\n",

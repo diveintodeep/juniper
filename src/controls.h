@@ -46,6 +46,7 @@ typedef struct {
     int timing; // report at the end how long a frame took
     double scene_seconds; // with a random scene, how long to stay in one
     int fps; // frames a second
+    const char *record; // the file to record the frames in instead of showing them, or NULL
     double camera_lag; // seconds the camera behind the car trails the car's heading by
 } Options;
 

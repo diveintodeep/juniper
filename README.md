@@ -111,6 +111,24 @@ While it runs:
 | space | pause |
 | `q` | quit |
 
+## Record it
+
+`--record FILE` shows nothing and writes every frame to a file instead, as
+a recording in the format of [asciinema](https://asciinema.org) (asciicast
+v2). It takes `--frames N`, how many frames to record:
+
+    ./juniper --tour --scene paris --fps 24 --frames 720 --size 200x56 --record paris.cast
+
+That is 30 seconds. Every frame is in the recording however long it takes
+to draw, and the same `--seed` gives the same recording. asciinema plays
+the file, and its [agg](https://github.com/asciinema/agg) turns it into a
+GIF:
+
+    agg paris.cast paris.gif
+
+A recording holds the text of every frame, so a large picture makes a
+large file: about 1 MB for a second of 200 by 56 characters.
+
 ## Settings
 
 Options on the command line come first. What they do not say is taken from

@@ -109,6 +109,11 @@ static int set_frames(const char *value, Options *o, Controls *c) {
     o->frame_limit = atoi(value);
     return 1;
 }
+static int set_record(const char *value, Options *o, Controls *c) {
+    (void)c;
+    o->record = value;
+    return *value != 0;
+}
 static int set_size(const char *value, Options *o, Controls *c) {
     (void)c;
     return sscanf(value, "%dx%d", &o->columns, &o->rows) == 2;
@@ -175,6 +180,7 @@ static const Setting SETTINGS[] = {
     {"seed", "a number", 0, set_seed, NULL},
     {"frames", "a number", 0, set_frames, NULL},
     {"size", "a size like 120x40", 0, set_size, NULL},
+    {"record", "the name of a file", 0, set_record, NULL},
     {"timing", NULL, 0, set_timing, NULL},
 };
 enum { SETTING_COUNT = sizeof(SETTINGS) / sizeof(SETTINGS[0]) };
@@ -384,6 +390,10 @@ static void print_help(FILE *out, const char *program) {
             "                 side of the car\n"
             "  --frames N     simulate N frames, print the last one and exit\n"
             "  --size WxH     size in characters (default: the terminal size)\n"
+            "  --record FILE  with --frames N: show nothing, and write all N frames to\n"
+            "                 FILE as a recording that asciinema plays and its \"agg\"\n"
+            "                 turns into a GIF. Every frame is in it, however long\n"
+            "                 it takes to draw. Large pictures make large files\n"
             "  --timing       report at the end how long a frame took to work out\n"
             "  --config FILE  read the settings from FILE, which must be there\n"
             "  -h, --help     show this help\n"

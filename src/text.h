@@ -3,6 +3,7 @@
 #define JUNIPER_TEXT_H
 
 #include <stddef.h>
+#include <stdio.h>
 
 // A character cell is drawn from SUPERSAMPLE by SUPERSAMPLE samples of the
 // picture, and takes at most CELL_BYTES of text: a change of color and a
@@ -47,7 +48,8 @@ int lettering_rows(int size);
 // Letter `text` in `style` with its top left corner at (`top`, `left`), on
 // a cleared panel one cell larger all around. The drop shadow needs dots of
 // at least a cell. Capital letters, digits and . , : + - / ( ) can be shown.
-void letter(const char *text, const Lettering *style, int top, int left, int size);
+// It is written to `out`.
+void letter(FILE *out, const char *text, const Lettering *style, int top, int left, int size);
 
 // The cells that letter() writes: the panel.
 Area lettering_area(const char *text, const Lettering *style, int top, int left, int size);

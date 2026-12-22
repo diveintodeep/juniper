@@ -263,7 +263,7 @@ Area lettering_area(const char *text, const Lettering *style, int top, int left,
     return (Area){top - 1, left - 1, lettering_rows(size) + 2, lettering_cells(text, style, size) + 3};
 }
 
-void letter(const char *text, const Lettering *style, int top, int left, int size) {
+void letter(FILE *out, const char *text, const Lettering *style, int top, int left, int size) {
     // Characters of rainbow lettering cycle through these.
     static const unsigned char NEON_INK[][3] = {
         {255, 45, 150}, {0, 200, 255}, {255, 221, 0}, {120, 230, 40}, {255, 95, 30}};
@@ -272,7 +272,7 @@ void letter(const char *text, const Lettering *style, int top, int left, int siz
                                         "▗", "▚", "▐", "▜", "▄", "▙", "▟", "█"};
     Area panel = lettering_area(text, style, top, left, size);
     for (int row = panel.top - top; row < panel.top - top + panel.rows; row++) {
-        printf("\x1b[%d;%dH", top + row, panel.left);
+        fprintf(out, "\x1b[%d;%dH", top + row, panel.left);
         for (int cell = panel.left - left; cell < panel.left - left + panel.columns; cell++) {
             int x = floored(2 * cell, size), y = floored(2 * row, size), mask = 0;
             for (int k = 0; k < 4; k++)
@@ -289,9 +289,9 @@ void letter(const char *text, const Lettering *style, int top, int left, int siz
                     blend[k] = style->top[k] + (style->bottom[k] - style->top[k]) * down / 4;
                 rgb = blend;
             }
-            if (mask || shadow) printf("\x1b[38;2;%d;%d;%dm", rgb[0], rgb[1], rgb[2]);
-            fputs(mask ? QUADRANTS[mask] : shadow ? style->shade : " ", stdout);
+            if (mask || shadow) fprintf(out, "\x1b[38;2;%d;%d;%dm", rgb[0], rgb[1], rgb[2]);
+            fputs(mask ? QUADRANTS[mask] : shadow ? style->shade : " ", out);
         }
     }
-    fputs("\x1b[0m", stdout);
+    fputs("\x1b[0m", out);
 }

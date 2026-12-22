@@ -103,6 +103,13 @@ int main(void) {
     expect(run(&o, &c, hide, 1) == -1 && o.hide_title, "--hide-title hides the scene name");
     write_file("hide-title = yes\n");
     expect(run(&o, &c, NULL, 0) == -1 && o.hide_title, "the file hides the scene name");
+    const char *record[] = {"--record", "drive.cast"};
+    expect(run(&o, &c, NULL, 0) == -1 && !o.record, "nothing is recorded unless told otherwise");
+    expect(run(&o, &c, record, 2) == -1 && o.record && !strcmp(o.record, "drive.cast"),
+           "--record names the file to record in");
+    write_file("record = drive.cast\n");
+    expect(run(&o, &c, NULL, 0) == 1, "the file cannot ask for a recording");
+    write_file("");
     const char *random[] = {"--scene", "random"};
     expect(run(&o, &c, random, 2) == -1 && c.shuffle, "a random scene on the command line");
 
