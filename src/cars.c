@@ -253,11 +253,21 @@ static double upper_face(Station s, int i, int corner) {
     return i <= corner ? soft * (2.0 * i / corner - 1) : 1 + soft * (2.0 * (i - corner - 1) / corner - 1);
 }
 
+// One side of a car, to draw on.
+typedef struct {
+    Frame *f;
+    Pose pose;
+    const Shape *shape;
+    int side;
+} Flank;
+
 // The skin of one side of the body from `a` to `b`: the sill, the lower
 // side, around the shoulder to the upper side, around the edge of the roof
 // and over the top, which is in the color `top`.
-static void skin_slice(Frame *f, Pose pose, Station a, Station b, int side, Vec paint, Vec top,
-                       const Detail *d) {
+static void skin_slice(const Flank *on, Station a, Station b, Vec paint, Vec top, const Detail *d) {
+    Frame *f = on->f;
+    Pose pose = on->pose;
+    int side = on->side;
     double a_sill = a.bottom + CLADDING, b_sill = b.bottom + CLADDING;
     lower_side_strip(f, pose, (Edge){a, side * lower_side(a, a_sill).x, a.bottom, a_sill, 0},
                      (Edge){b, side * lower_side(b, b_sill).x, b.bottom, b_sill, 0}, PLASTIC, 0);
@@ -300,8 +310,11 @@ static Pane pane_at(const Shape *shape, double z) {
 // A strip of the upper side in `color`, `proud` meters out of the skin,
 // between the heights `a` and `b` give for its two ends; it is cut wherever
 // the skin under it is.
-static void upper_side_strip(Frame *f, Pose pose, const Shape *shape, int side, Pane a, Pane b,
-                             Vec color, double proud, const Detail *d) {
+static void upper_side_strip(const Flank *on, Pane a, Pane b, Vec color, double proud, const Detail *d) {
+    Frame *f = on->f;
+    Pose pose = on->pose;
+    const Shape *shape = on->shape;
+    int side = on->side;
     double cuts[MOST_STATIONS * MOST_ALONG + 2];
     int n = 0;
     cuts[n++] = a.z;
@@ -390,7 +403,8 @@ static void body(Frame *f, Pose pose, const Shape *shape, Vec paint, const Detai
         for (int j = 0; j < d->along; j++) {
             Station a = section(shape, from + (to - from) * j / d->along);
             Station b = section(shape, from + (to - from) * (j + 1) / d->along);
-            for (int side = -1; side <= 1; side += 2) skin_slice(f, pose, a, b, side, paint, top, d);
+            for (int side = -1; side <= 1; side += 2)
+                skin_slice(&(Flank){f, pose, shape, side}, a, b, paint, top, d);
         }
     }
     Station tail = shape->stations[0], nose = shape->stations[shape->count - 1];
@@ -400,10 +414,11 @@ static void body(Frame *f, Pose pose, const Shape *shape, Vec paint, const Detai
                      (Edge){nose, nose.half_width, nose.bottom, nose.belt, 0}, paint, 0);
 
     for (int side = -1; side <= 1; side += 2) {
+        Flank flank = {f, pose, shape, side};
         for (int k = 0; k + 1 < shape->pane_count; k++)
-            upper_side_strip(f, pose, shape, side, shape->panes[k], shape->panes[k + 1], SIDE_GLASS, GLASS_PROUD, d);
-        upper_side_strip(f, pose, shape, side, pane_at(shape, shape->pillar_from),
-                         pane_at(shape, shape->pillar_to), TRIM, 1.5 * GLASS_PROUD, d);
+            upper_side_strip(&flank, shape->panes[k], shape->panes[k + 1], SIDE_GLASS, GLASS_PROUD, d);
+        upper_side_strip(&flank, pane_at(shape, shape->pillar_from), pane_at(shape, shape->pillar_to), TRIM,
+                         1.5 * GLASS_PROUD, d);
         mirror(f, pose, mirror_place(shape, side), side * upper_side(section(shape, tip_z(shape)), 0).x, side,
                paint);
     }
@@ -431,14 +446,6 @@ typedef struct {
     double low, high;
     int over_belt;
 } Span;
-
-// One side of a car, to draw on.
-typedef struct {
-    Frame *f;
-    Pose pose;
-    const Shape *shape;
-    int side;
-} Flank;
 
 // A band around a corner of the nose or the tail between `z0` and `z1`, over `span` and
 // `layers` thin layers out of the panel. The body must not bend between the

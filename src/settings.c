@@ -119,7 +119,7 @@ static int set_record(const char *value, Options *o, Controls *c) {
 // user's home folder: the shell does that only on the command line.
 static int set_save_folder(const char *value, Options *o, Controls *c) {
     (void)c;
-    static char folder[1024];
+    static char folder[PATH_ROOM];
     const char *home = getenv("HOME");
     int at_home = home && value[0] == '~' && (value[1] == '/' || !value[1]);
     int length = snprintf(folder, sizeof folder, "%s%s", at_home ? home : "", at_home ? value + 1 : value);
@@ -257,7 +257,7 @@ _Static_assert(LEVEL_MOST == 10, "the most that stars and fireworks say they tak
 
 // --- The settings file ------------------------------------------------------
 
-enum { PATH_ROOM = 1024, LINE_ROOM = 512, HELP_COLUMNS = 78 };
+enum { LINE_ROOM = 512, HELP_COLUMNS = 78 };
 
 // Where the settings file is unless --config says: in the user's
 // configuration folder. Returns whether there is such a folder.
