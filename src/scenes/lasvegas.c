@@ -137,13 +137,14 @@ static int las_vegas_horizon(const SkyView *v, double *ridge, Vec *lit) {
 // A beam of light standing straight up from the Strip, and searchlights
 // that sweep the sky from its casinos, each at a pace of its own.
 static Vec las_vegas_heavens(const SkyView *v, Vec color) {
-    static const struct { double across, seconds, ahead; } LIGHTS[] = {{-0.3, 20, 0}, {0.14, 27, 9}, {0.36, 16, 5}};
-    static const Vec SWEEP = {0.45, 0.48, 0.6};
+#define SWEEP .up = 0.03, .lean = 0.55, .reach = 0.55, .light = {0.45, 0.48, 0.6}
+    static const Searchlight LIGHTS[] = {{.across = -0.3, .seconds = 20, .ahead = 0, SWEEP},
+                                         {.across = 0.14, .seconds = 27, .ahead = 9, SWEEP},
+                                         {.across = 0.36, .seconds = 16, .ahead = 5, SWEEP}};
+#undef SWEEP
     double off = fabs(v->across) / 0.006;
     if (off < 1) color = add(color, mul((Vec){0.8, 0.85, 1.0}, (1 - off) * exp(-v->up * 2.5)));
-    for (int k = 0; k < 3; k++)
-        color = sweeping_beam(color, v->across - LIGHTS[k].across, v->up - 0.03, v->time + LIGHTS[k].ahead,
-                              LIGHTS[k].seconds, 0.55, 0.55, SWEEP);
+    for (int k = 0; k < 3; k++) color = searchlight(&LIGHTS[k], v, color);
     return color;
 }
 

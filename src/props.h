@@ -95,19 +95,32 @@ int skyline(double azimuth, double up, Vec *color);
 // `across` 0 and up to `tallest` radians high in the middle.
 int downtown(double across, double up, double half_width, double tallest, Vec *color);
 
+// The lamps of fishing boats far out on the water, on the line where it
+// meets the sky: points of yellow light that stay where they are and swell
+// and fade slowly. Returns whether the direction hits one.
+int boat_lamps(const SkyView *v, Vec *color);
+
+// The moon, (x, y) radians from its middle, with a share `phase` of it lit:
+// a sliver near 0, half at 0.5, full at 1. The color to see in place of
+// `color`.
+Vec moon(double x, double y, double phase, Vec color);
+
 // Fireworks in the sky ahead: the color to see in place of `color`.
 Vec fireworks(const SkyView *v, Vec color);
 // An airplane, high and far, crossing the sky ahead: a point of light that
 // swells and fades. The color to see in place of `color`.
 Vec aircraft(const SkyView *v, Vec color);
-// A beam of light in the sky, seen (x, y) radians from its lamp: it points
-// the way (toward_x, toward_y), a direction of length 1, widens as it goes
-// and is spent after `reach` radians. The color to see in place of `color`.
-Vec beam(Vec color, double x, double y, double toward_x, double toward_y, double reach, Vec light);
-// A beam that sweeps from side to side of straight up, as far as `lean`
-// (well under 1) and back once in `seconds`.
-Vec sweeping_beam(Vec color, double x, double y, double time, double seconds, double lean, double reach,
-                  Vec light);
+// A beam of light in the sky: it points the way (toward_x, toward_y), a
+// direction of length 1, widens as it goes and is spent after `reach`
+// radians.
+typedef struct { double toward_x, toward_y, reach; Vec light; } Beam;
+// The color to see in place of `color`, (x, y) radians from the beam's lamp.
+Vec beam(Beam b, double x, double y, Vec color);
+// A lamp on the horizon, `across` radians from the middle and `up`, whose
+// beam sweeps from side to side of straight up: as far as `lean` (well
+// under 1) and back once in `seconds`, `ahead` seconds ahead of the clock.
+typedef struct { double across, up, seconds, ahead, lean, reach; Vec light; } Searchlight;
+Vec searchlight(const Searchlight *s, const SkyView *v, Vec color);
 
 // The light of a neon sign: most burn steadily, a few move on to another
 // color every few seconds, and a few have a tube that stutters now and then.

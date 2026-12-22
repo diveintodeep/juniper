@@ -68,16 +68,24 @@ static double still_row(const Frame *f, int x, int light_row, float inverse_dept
     return dot(sub(image, f->eye), f->forward) > 0 ? row_showing(f, image) : 1e9;
 }
 
-void reflect_in_road(Frame *f, double wet) {
+// How much of a mirror a surface is, 0 to 1, where the road is `wet` that
+// much: water is one in any weather. STANDING for what does not lie flat,
+// which is what gets mirrored.
+static const double STANDING = -1;
+
+static double mirroring(Surface kind, double wet) {
+    return kind == WATER ? 1 : kind == ROAD ? wet : STANDING;
+}
+
+void reflect_lights(Frame *f, const World *w) {
+    double wet = w->weather->wet;
+    if (wet <= 0 && !w->scene->drop.water) return; // nothing in the picture mirrors
     for (int x = 0; x < f->width; x++) {
         int above = -1; // the nearest sample up the column that is neither road nor water
         for (int y = 0; y < f->height; y++) {
             int at = y * f->width + x;
-            if (f->inverse_depth[at] <= 0 || (f->kind[at] != ROAD && f->kind[at] != WATER)) {
-                above = y;
-                continue;
-            }
-            double wet_here = f->kind[at] == WATER ? 1 : wet; // water is a mirror in any weather
+            double wet_here = f->inverse_depth[at] > 0 ? mirroring(f->kind[at], wet) : STANDING;
+            if (wet_here == STANDING) above = y;
             if (wet_here <= 0) continue;
             int light_row = above - (y - above - 1) / WET_STRETCH, source = light_row * f->width + x;
             double fade = 1 - (y - above) / (WET_REACH * f->height);

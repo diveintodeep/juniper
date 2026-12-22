@@ -41,6 +41,10 @@ struct Sky {
                                       // the lights of a city drown them
     Level fireworks;                  // how often a shell bursts over the place
     Level aircraft;                   // how often an airplane crosses its sky
+    // Where its moon stands, as SkyView.across and .up; up 0 for no moon.
+    // `phase` is how much of it is lit, a sliver near 0 to 1 for a full
+    // moon; 0 for whatever the night brings, which differs from run to run.
+    struct { double across, up, phase; } moon;
     // What the place's horizon is known for, or NULL: may raise or reshape
     // `ridge`, the elevation of the mountains' outline, and returns whether
     // something lit stands this way, with its color. Looking above the
@@ -105,6 +109,7 @@ struct World {
     const Scene *scene;
     const Weather *weather;
     double phase[8];
+    double moon; // how much of the moon is lit tonight, where the place does not say
     Pose ring[RING]; // centerline pose at the start of each generated segment
     int generated;
     double time;             // seconds the journey has lasted
@@ -155,6 +160,7 @@ static inline double hill(const World *w, double s) {
 static inline World make_world(unsigned seed, const Scene *scene, const Weather *weather) {
     World w = {.seed = seed, .scene = scene, .weather = weather, .generated = 1};
     for (int k = 0; k < 8; k++) w.phase[k] = hash(&w, -1, k) * TWO_PI;
+    w.moon = 0.2 + 0.8 * hash(&w, -1, 8); // never so new that there is nothing to see
     w.ring[0] = pose_at((Vec){0, hill(&w, 0), 0}, 0);
     return w;
 }

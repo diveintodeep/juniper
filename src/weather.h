@@ -37,7 +37,7 @@ void precipitation(Frame *f, const World *w, Air air);
 // A road that is `wet` (0 to 1) throws back the lights that stand on it or
 // beside it, and so does water, however dry the weather. Everything on the
 // road must have been painted.
-void reflect_in_road(Frame *f, double wet);
+void reflect_lights(Frame *f, const World *w);
 
 // Water thrown up from a `wet` road by the wheels of `m`, drawn at `pose`.
 void spray(Frame *f, Pose pose, Mover m, double wet, double time);

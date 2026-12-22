@@ -74,13 +74,6 @@ static int cairo_horizon(const SkyView *v, double *ridge, Vec *lit) {
     return 0;
 }
 
-// A crescent moon.
-static Vec cairo_heavens(const SkyView *v, Vec color) {
-    const double x = v->across + 0.3, y = v->up - 0.27, radius = 0.035;
-    if (hypot(x, y) > radius || hypot(x - 0.016, y - 0.008) < radius) return color;
-    return (Vec){1.7, 1.6, 1.25};
-}
-
 // Ground colors are per Biome: wild, open, town.
 Scene CAIRO = {
     .key = "cairo", .name = "Cairo",
@@ -91,5 +84,5 @@ Scene CAIRO = {
     // The Nile runs beside the groves.
     .drop = {.color = {0.03, 0.08, 0.1}, .depth = 4, .water = 1, .sides = {0, 2, 0}},
     .sky = {.dusk = {0.3, 0.13, 0.22}, .stars = 8, .aircraft = 2, .ridge_base = 0.006, .ridge_height = 0.015,
-        .horizon = cairo_horizon, .heavens = cairo_heavens},
+        .horizon = cairo_horizon, .moon = {-0.3, 0.27}},
     .roadside = cairo_roadside, .no_rain = 1, .no_snow = 1};

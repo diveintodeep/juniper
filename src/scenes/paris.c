@@ -37,7 +37,7 @@ static int paris_horizon(const SkyView *v, double *ridge, Vec *lit) {
 static Vec paris_heavens(const SkyView *v, Vec color) {
     static const Vec BEAM = {0.5, 0.47, 0.38};
     double turn = cos(v->time * 0.45);
-    return beam(color, v->across, v->up - TOWER_SCALE * TOWER_HEIGHT, turn < 0 ? -1 : 1, 0, 0.6 * fabs(turn), BEAM);
+    return beam((Beam){turn < 0 ? -1 : 1, 0, 0.6 * fabs(turn), BEAM}, v->across, v->up - TOWER_SCALE * TOWER_HEIGHT, color);
 }
 
 // Ground colors are per Biome: wild, open, town.

@@ -22,6 +22,12 @@ double rnd(const World *w, int i, int side, int k) {
     return hash(w, i, 2 * k + (side > 0));
 }
 
+// Another random number in [0, 1) out of one that was used to choose among
+// `parts` things, and is as good as independent of that choice.
+static double another(double pick, double parts) {
+    return pick * parts - floor(pick * parts);
+}
+
 // Spot beside segment `i`, `away` meters from the middle of the road.
 Pose beside(World *w, int i, int side, double away) {
     return road_pose(w, i * SEGMENT, across(w, side, away));
@@ -108,8 +114,8 @@ Vec flowing_neon(const World *w, int which) {
 }
 
 Neon neon_sign(World *w, int i, int side, int k) {
-    double pick = rnd(w, i, side, k) * NEON_COUNT, manner = pick - floor(pick); // its color, and how it burns
-    Neon sign = {NEON[(int)pick], NEON_GLOW};
+    double pick = rnd(w, i, side, k), manner = another(pick, NEON_COUNT); // its color, and how it burns
+    Neon sign = {NEON[(int)(pick * NEON_COUNT)], NEON_GLOW};
     if (manner < NEON_FLOWS) sign.color = flowing_neon(w, i);
     else if (manner < NEON_FLOWS + NEON_STUTTERS) {
         // Every few seconds, at a moment of its own, the tube dips twice.
@@ -119,26 +125,26 @@ Neon neon_sign(World *w, int i, int side, int k) {
     return sign;
 }
 
-// Whether a window is lit: the one of segment `i` on `side` that is drawn
-// with `k`, in a building where a `share` of them are. Most stay as they
-// are; in a few somebody comes home or goes to bed every so often, each at
-// a moment of its own, and as many are lit as before.
+// A window: the one of segment `i` on `side` that is drawn with `k`, in a
+// building of style `b`. Returns whether it is lit, and with what `light`.
+// Most windows stay as they are; in a few somebody comes home or goes to
+// bed every so often, each at a moment of its own, and as many are lit as
+// before. Rooms are not lit alike either: most have the light the place is
+// known for, and a few a white tube or a bluish one.
 static const double WINDOWS_CHANGE = 0.2, WINDOW_SECONDS = 9; // share of them that do; s from one change to the next
+static const double WHITE_TUBES = 0.15, BLUISH_TUBES = 0.1;   // share of the rooms that have one
+static const Vec WHITE_TUBE = {0.92, 0.94, 0.9}, BLUISH_TUBE = {0.68, 0.84, 1.0};
+static const double TUBE = 0.65; // how far the light of a tube is from the usual light toward its own color
 
-static int window_lit(World *w, int i, int side, int k, double share) {
-    double pick = rnd(w, i, side, k), manner = pick * 97 - floor(pick * 97); // a second number out of the first
-    if (manner >= WINDOWS_CHANGE) return pick < share;
-    return scatter(pick * 1000, floor(w->time / WINDOW_SECONDS + manner / WINDOWS_CHANGE)) < share;
-}
-
-// The light in that window. Rooms are not lit alike: half have the light
-// the place is known for, and the rest a white tube or a bluish one.
-static Vec window_light(World *w, int i, int side, int k, Vec usual) {
-    static const Vec WHITE_TUBE = {0.92, 0.94, 0.9}, BLUISH_TUBE = {0.68, 0.84, 1.0};
-    static const double TUBE = 0.65; // how far the light of a tube is from the usual light toward its own color
-    double lamp = rnd(w, i, side, k + 4000);
-    if (lamp < 0.5) return usual;
-    return lerp(usual, lamp < 0.75 ? WHITE_TUBE : BLUISH_TUBE, TUBE);
+static int window(World *w, int i, int side, int k, const BuildingStyle *b, Vec *light) {
+    double pick = rnd(w, i, side, k), manner = another(pick, 97), lamp = another(manner, 89);
+    int lit = pick < b->lit;
+    if (manner < WINDOWS_CHANGE)
+        lit = scatter(pick * 1000, floor(w->time / WINDOW_SECONDS + manner / WINDOWS_CHANGE)) < b->lit;
+    *light = lamp < WHITE_TUBES                  ? lerp(b->window, WHITE_TUBE, TUBE)
+             : lamp < WHITE_TUBES + BLUISH_TUBES ? lerp(b->window, BLUISH_TUBE, TUBE)
+                                                 : b->window;
+    return lit;
 }
 
 void building(Frame *f, World *w, Pose pose, int i, int side, const BuildingStyle *b) {
@@ -157,14 +163,15 @@ void building(Frame *f, World *w, Pose pose, int i, int side, const BuildingStyl
         for (int col = 0; col < 4; col++) {
             double z = -half_z + (col + 0.3) * half_z / 2, x = -half_x + (col + 0.3) * half_x / 2;
             int road_window = 100 + floor_no * 8 + col, back_window = road_window + 4;
-            if (window_lit(w, i, side, road_window, b->lit))
+            Vec light;
+            if (window(w, i, side, road_window, b, &light))
                 quad(f, place(pose, road_x, y, z), place(pose, road_x, y, z + half_z / 4),
                      place(pose, road_x, y + 1.6, z + half_z / 4),
-                     place(pose, road_x, y + 1.6, z), window_light(w, i, side, road_window, b->window), 1.6);
-            if (window_lit(w, i, side, back_window, b->lit))
+                     place(pose, road_x, y + 1.6, z), light, 1.6);
+            if (window(w, i, side, back_window, b, &light))
                 quad(f, place(pose, x, y, back_z), place(pose, x + half_x / 4, y, back_z),
                      place(pose, x + half_x / 4, y + 1.6, back_z),
-                     place(pose, x, y + 1.6, back_z), window_light(w, i, side, back_window, b->window), 1.6);
+                     place(pose, x, y + 1.6, back_z), light, 1.6);
         }
     }
     if (b->neon && height > 7) {
@@ -281,6 +288,38 @@ int downtown(double across, double up, double half_width, double tallest, Vec *c
     return 1;
 }
 
+// The horizon is a row of berths, a few of which hold a boat, somewhere
+// along the berth. A lamp is no narrower than a column of a small picture
+// and no lower than a row of one, or it would come and go between them.
+static const double BERTHS = 30, BOATS = 0.3;                   // a radian; share of the berths with a boat
+static const double LAMP_WIDTH = 0.008, LAMP_HEIGHT = 0.014;    // rad
+static const double LAMP_SECONDS = 7;                           // from one swell of a lamp to the next
+static const Vec BOAT_LAMP = {1.0, 0.78, 0.3};
+
+int boat_lamps(const SkyView *v, Vec *color) {
+    if (v->up > LAMP_HEIGHT) return 0;
+    double along = v->azimuth * BERTHS, berth = floor(along), pick = scatter(berth, 71);
+    if (pick >= BOATS) return 0;
+    double at = (0.2 + 0.6 * another(pick, 53)) / BERTHS; // where in the berth, clear of its ends
+    if (fabs(along / BERTHS - berth / BERTHS - at) > LAMP_WIDTH / 2) return 0;
+    *color = mul(BOAT_LAMP, 1.1 + 0.5 * sin(v->time * TWO_PI / LAMP_SECONDS + berth * 2.4));
+    return 1;
+}
+
+// The lit part of the moon is what lies beyond the terminator: half an
+// ellipse from pole to pole, as wide as the phase makes it. The moon leans
+// over, as it does when it stands low.
+static const double MOON_RADIUS = 0.032, MOON_LEAN = 0.5; // rad
+static const Vec MOONSHINE = {1.7, 1.63, 1.3};
+
+Vec moon(double x, double y, double phase, Vec color) {
+    if (fabs(x) > MOON_RADIUS || fabs(y) > MOON_RADIUS) return color;
+    double across = x * cos(MOON_LEAN) + y * sin(MOON_LEAN), along = y * cos(MOON_LEAN) - x * sin(MOON_LEAN);
+    double edge = MOON_RADIUS * MOON_RADIUS - along * along;
+    if (across * across > edge) return color;
+    return across > cos(TWO_PI / 2 * phase) * sqrt(edge) ? MOONSHINE : color;
+}
+
 // Fireworks over a city: every few seconds a shell may burst somewhere ahead,
 // throwing out a ring of sparks that spreads, sinks and fades. Where the
 // sky has the most fireworks, one launch in five goes off.
@@ -318,20 +357,20 @@ Vec fireworks(const SkyView *v, Vec color) {
     return color;
 }
 
-Vec beam(Vec color, double x, double y, double toward_x, double toward_y, double reach, Vec light) {
-    double along = x * toward_x + y * toward_y;
-    if (along <= 0 || along >= reach) return color;
-    double off = fabs(x * toward_y - y * toward_x) / (0.002 + 0.02 * along);
-    return off < 1 ? add(color, mul(light, (1 - off) * (1 - along / reach))) : color;
+Vec beam(Beam b, double x, double y, Vec color) {
+    double along = x * b.toward_x + y * b.toward_y;
+    if (along <= 0 || along >= b.reach) return color;
+    double off = fabs(x * b.toward_y - y * b.toward_x) / (0.002 + 0.02 * along);
+    return off < 1 ? add(color, mul(b.light, (1 - off) * (1 - along / b.reach))) : color;
 }
 
 // This is asked for every bit of sky, so it keeps to what is cheap: the
 // beam swings at an even pace, and its direction is as good as of length 1.
-Vec sweeping_beam(Vec color, double x, double y, double time, double seconds, double lean, double reach,
-                  Vec light) {
-    if (fabs(x) >= reach || y <= 0 || y >= reach) return color;
-    double turn = time / seconds, swing = lean * (4 * fabs(turn - floor(turn) - 0.5) - 1);
-    return beam(color, x, y, swing, 1 - swing * swing / 2, reach, light);
+Vec searchlight(const Searchlight *s, const SkyView *v, Vec color) {
+    double x = v->across - s->across, y = v->up - s->up;
+    if (fabs(x) >= s->reach || y <= 0 || y >= s->reach) return color;
+    double turn = (v->time + s->ahead) / s->seconds, swing = s->lean * (4 * fabs(turn - floor(turn) - 0.5) - 1);
+    return beam((Beam){swing, 1 - swing * swing / 2, s->reach, s->light}, x, y, color);
 }
 
 // Aircraft over a city: time goes by in stretches, and in some of them an
@@ -340,9 +379,9 @@ Vec sweeping_beam(Vec color, double x, double y, double time, double seconds, do
 // second, and it takes its time over the crossing.
 static const double FLIGHT_SECONDS = 60, FLIGHT_CHANCE = 0.9; // a stretch; of one in it where the sky has the most
 static const double FLIGHT_SPAN = 0.7;       // rad to either side of ahead that it crosses in a stretch
-// It flies over the towers on the horizon, which reach 0.2 rad: at the top
-// of what the camera behind the car sees of the sky, which ends at 0.24,
-// and beyond it, where only a camera that looks up finds it.
+// It flies over the towers on the horizon, which reach TOWER_HEIGHT: about
+// the top of what the camera behind the car sees of the sky, and beyond it,
+// where only a camera that looks up finds it.
 static const double FLIGHT_FLOOR = 0.21, FLIGHT_CEILING = 0.30; // rad: none flies lower, none higher
 // No lower than a row of a small picture is tall, or it would come and go
 // between the rows.
@@ -355,7 +394,8 @@ Vec aircraft(const SkyView *v, Vec color) {
     double clock = v->time / FLIGHT_SECONDS, flight = floor(clock), gone = clock - flight;
     if (scatter(flight, 61) > FLIGHT_CHANCE * share_of(v->sky->aircraft)) return color;
     double way = (2 * gone - 1) * FLIGHT_SPAN * (scatter(flight, 63) < 0.5 ? 1 : -1); // to the right, or to the left
-    double x = v->across + LANDMARK_SIDE - way, y = v->up - (FLIGHT_FLOOR + (FLIGHT_CEILING - FLIGHT_FLOOR - BEACON_HEIGHT) * scatter(flight, 64));
+    double height = FLIGHT_FLOOR + (FLIGHT_CEILING - FLIGHT_FLOOR - BEACON_HEIGHT) * scatter(flight, 64);
+    double x = v->across + LANDMARK_SIDE - way, y = v->up - height;
     if (fabs(x) > BEACON_WIDTH / 2 || fabs(y) > BEACON_HEIGHT / 2) return color;
     double swell = 0.5 + 0.5 * sin(v->time * TWO_PI / BEACON_SECONDS);
     return add(color, mul(BEACON, 0.2 + 2.2 * swell * swell * swell));

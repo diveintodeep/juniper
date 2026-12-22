@@ -159,7 +159,7 @@ void draw_world(Frame *f, World *w, const Ego *e, const TrafficCar *cars, Air ai
     paint(f);
     light_halos(f, w->weather->glare); // before anything falls or is drawn in front of the lamps
     // Before anything else is drawn over the road.
-    if (w->weather->wet > 0 || w->scene->drop.water) reflect_in_road(f, w->weather->wet);
+    reflect_lights(f, w);
     for (int k = 0; k < count && w->weather->wet > 0; k++)
         spray(f, seen[k].pose, seen[k].mover, w->weather->wet, w->time);
     if (autonomy) draw_autonomy(f, w, e, cars, others, (int)(seen + count - others));

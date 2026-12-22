@@ -155,6 +155,8 @@ static Vec clear_sky(const World *w, Vec dir, int *open) {
     int star = s->stars > 0 && scatter(u, v) < STAR_SHARE && fabs(across - u - 0.5) <= half &&
                fabs(up - v - 0.5) <= half;
     Vec color = star ? add(dusk, mul((Vec){0.6, 0.6, 0.7}, bright)) : dusk;
+    if (s->moon.up > 0)
+        color = moon(view.across - s->moon.across, dir.y - s->moon.up, s->moon.phase > 0 ? s->moon.phase : w->moon, color);
     if (s->fireworks > 0) color = fireworks(&view, color);
     if (s->aircraft > 0) color = aircraft(&view, color);
     *open = 1;

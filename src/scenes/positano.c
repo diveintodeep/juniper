@@ -68,15 +68,12 @@ static void positano_roadside(Frame *f, World *w, int i, int side, Biome kind) {
     cliff(f, w, i, side, TERRACES_UP, TERRACE_RISE);
 }
 
-// The headland across the bay, its houses as scattered lights; and a full moon.
+// The headland across the bay, its houses as scattered lights.
 static int positano_horizon(const SkyView *v, double *ridge, Vec *lit) {
+    if (boat_lamps(v, lit)) return 1;
     int lamp = scatter(floor(v->azimuth * 260), floor(v->up * 260)) < 0.07;
     *lit = WARM_LIGHT;
     return lamp && v->up > 0.004 && v->up < 0.6 * *ridge;
-}
-
-static Vec positano_heavens(const SkyView *v, Vec color) {
-    return hypot(v->across + 0.25, v->up - 0.3) < 0.03 ? (Vec){1.7, 1.65, 1.4} : color;
 }
 
 // Ground colors are per Biome: wild, open, town.
@@ -88,5 +85,5 @@ Scene POSITANO = {
     // The sea, far below on the right.
     .drop = {.color = {0.02, 0.07, 0.14}, .depth = 45, .water = 1, .sides = {2, 2, 2}},
     .sky = {.dusk = {0.3, 0.15, 0.25}, .stars = 7, .ridge_base = 0.03, .ridge_height = 0.11, .sharpness = 0.5,
-        .horizon = positano_horizon, .heavens = positano_heavens},
+        .horizon = positano_horizon, .moon = {-0.25, 0.3}},
     .roadside = positano_roadside, .one_way = 1, .no_snow = 1};

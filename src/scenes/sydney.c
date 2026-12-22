@@ -109,7 +109,7 @@ static int opera_house(double x, double up, Vec *color) {
 
 static int sydney_horizon(const SkyView *v, double *ridge, Vec *lit) {
     (void)ridge;
-    return opera_house(v->across / 1.3, v->up / 1.3, lit) ||
+    return opera_house(v->across / 1.3, v->up / 1.3, lit) || boat_lamps(v, lit) ||
            downtown(v->across - 0.45, v->up, 0.25, 0.09, lit);
 }
 
