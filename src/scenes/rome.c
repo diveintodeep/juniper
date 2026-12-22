@@ -178,6 +178,6 @@ Scene ROME = {
     .lettering = {.top = {255, 200, 120}, .bottom = {170, 50, 40}}, // ochre over brick red
     .urban = 0.2,
     .ground = {{0.09, 0.13, 0.06}, {0.08, 0.13, 0.05}, {0.1, 0.09, 0.08}},
-    .sky = {.dusk = {0.5, 0.24, 0.14}, .stars = 5, .ridge_base = 0.01, .ridge_height = 0.025,
+    .sky = {.dusk = {0.5, 0.24, 0.14}, .stars = 5, .aircraft = 2, .ridge_base = 0.01, .ridge_height = 0.025,
         .horizon = rome_horizon},
     .roadside = rome_roadside};

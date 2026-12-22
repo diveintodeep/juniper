@@ -40,6 +40,7 @@ struct Sky {
     Level stars;                      // how bright and how large the stars are over the place:
                                       // the lights of a city drown them
     Level fireworks;                  // how often a shell bursts over the place
+    Level aircraft;                   // how often an airplane crosses its sky
     // What the place's horizon is known for, or NULL: may raise or reshape
     // `ridge`, the elevation of the mountains' outline, and returns whether
     // something lit stands this way, with its color. Looking above the
@@ -61,6 +62,7 @@ typedef struct {
     struct { // where the land beside the road falls away: to water, or into a canyon
         Vec color;
         double depth; // how far it lies below the road
+        int water;    // it is water down there, which mirrors the lights and the sky
         int sides[3]; // per Biome: 0 neither side, 1 the left, 2 the right, 3 both
     } drop;
     Sky sky;

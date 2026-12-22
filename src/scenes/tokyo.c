@@ -86,6 +86,6 @@ Scene TOKYO = {
         .shadow = {255, 255, 255}}, // red on white
     .left_hand = 1, .urban = 0.5,
     .ground = {{0.05, 0.12, 0.06}, {0.08, 0.08, 0.09}, {0.08, 0.08, 0.09}},
-    .sky = {.dusk = {0.4, 0.15, 0.2}, .stars = 2, .ridge_base = 0.01, .ridge_height = 0.025, .snow_line = 0.11,
+    .sky = {.dusk = {0.4, 0.15, 0.2}, .stars = 2, .aircraft = 5, .ridge_base = 0.01, .ridge_height = 0.025, .snow_line = 0.11,
         .horizon = tokyo_horizon},
     .roadside = tokyo_roadside};

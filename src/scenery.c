@@ -44,7 +44,7 @@ void scenery(Frame *f, World *w, int i) {
 
 // A strip of the road's surface, running along it out to `edge` meters from
 // the middle on the median's side; a strip begins where the one before ends.
-typedef struct { double edge; Vec color; double y; } Strip;
+typedef struct { double edge; Vec color; double y; Surface kind; } Strip;
 
 static const Vec ASPHALT = {0.07, 0.07, 0.08}, PAINT = {0.75, 0.75, 0.7};
 static const Vec PAVEMENT = {0.13, 0.13, 0.14};
@@ -55,14 +55,14 @@ static const double LINE = 0.075; // half the width of a painted line
 static int carriageway(Strip *strips, double middle, int dashed) {
     double half = LANES * LANE_WIDTH / 2;
     int n = 0;
-    strips[n++] = (Strip){middle - half, PAINT, 0};
+    strips[n++] = (Strip){middle - half, PAINT, 0, ROAD};
     for (int lane = 1; lane < LANES; lane++) {
         double lane_edge = middle - half + lane * LANE_WIDTH;
-        strips[n++] = (Strip){lane_edge - LINE, ASPHALT, 0};
-        strips[n++] = (Strip){lane_edge + LINE, dashed ? PAINT : ASPHALT, 0};
+        strips[n++] = (Strip){lane_edge - LINE, ASPHALT, 0, ROAD};
+        strips[n++] = (Strip){lane_edge + LINE, dashed ? PAINT : ASPHALT, 0, ROAD};
     }
-    strips[n++] = (Strip){middle + half, ASPHALT, 0};
-    strips[n++] = (Strip){middle + half + 2 * LINE, PAINT, 0};
+    strips[n++] = (Strip){middle + half, ASPHALT, 0, ROAD};
+    strips[n++] = (Strip){middle + half + 2 * LINE, PAINT, 0, ROAD};
     return n;
 }
 
@@ -74,44 +74,53 @@ void road_segment(Frame *f, World *w, int i) {
     double shoulder = LANES * LANE_WIDTH / 2 + 2 * LINE, deck[2], level[2];
     int toward_median = median_side(w);
     Vec land[2];
+    Surface lies[2];
+    // Land is drawn LAND_REACH meters out, where the haze has taken it; water
+    // out to the horizon, where it meets what stands on the far shore.
+    static const double LAND_REACH = 300, WATER_REACH = 6000;
+    double reach[2];
     for (int k = 0; k < 2; k++) {
         int low = falls_away(w, i, k == MEDIAN_SIDE ? toward_median : -toward_median);
         land[k] = low ? w->scene->drop.color : w->scene->ground[biome(w, i)];
         level[k] = low ? -w->scene->drop.depth : 0;
+        lies[k] = low && w->scene->drop.water ? WATER : ROAD;
+        reach[k] = lies[k] == WATER ? WATER_REACH : LAND_REACH;
         deck[k] = low ? DECK_EDGE : shoulder;
     }
     Strip strips[4 * LANES + 9];
     int n = 0;
-    strips[n++] = (Strip){-60, land[OUTSIDE], level[OUTSIDE]};
-    strips[n++] = (Strip){-deck[OUTSIDE], land[OUTSIDE], level[OUTSIDE]};
-    strips[n++] = (Strip){-shoulder, PAVEMENT, 0};
+    strips[n++] = (Strip){-60, land[OUTSIDE], level[OUTSIDE], lies[OUTSIDE]};
+    strips[n++] = (Strip){-deck[OUTSIDE], land[OUTSIDE], level[OUTSIDE], lies[OUTSIDE]};
+    strips[n++] = (Strip){-shoulder, PAVEMENT, 0, ROAD};
     n += carriageway(strips + n, 0, i % 4 < 2);
     double last = opposite_road(w); // the middle of the carriageway farthest that way
     if (last > 0) {
-        strips[n++] = (Strip){last - shoulder, PAVEMENT, 0};
+        strips[n++] = (Strip){last - shoulder, PAVEMENT, 0, ROAD};
         n += carriageway(strips + n, last, i % 4 < 2);
     }
-    strips[n++] = (Strip){last + deck[MEDIAN_SIDE], PAVEMENT, 0};
-    strips[n++] = (Strip){last + 60, land[MEDIAN_SIDE], level[MEDIAN_SIDE]};
-    strips[n++] = (Strip){last + 300, land[MEDIAN_SIDE], level[MEDIAN_SIDE]};
+    strips[n++] = (Strip){last + deck[MEDIAN_SIDE], PAVEMENT, 0, ROAD};
+    strips[n++] = (Strip){last + 60, land[MEDIAN_SIDE], level[MEDIAN_SIDE], lies[MEDIAN_SIDE]};
+    strips[n++] = (Strip){last + reach[MEDIAN_SIDE], land[MEDIAN_SIDE], level[MEDIAN_SIDE], lies[MEDIAN_SIDE]};
 
     Pose a = segment(w, i), b = segment(w, i + 1);
-    double from = -300 * toward_median;
+    double from = -reach[OUTSIDE] * toward_median;
     for (int k = 0; k < n; k++) {
         double to = strips[k].edge * toward_median, y = strips[k].y;
         Vec corner[4] = {place(a, from, y, 0), place(a, to, y, 0), place(b, to, y, 0),
                          place(b, from, y, 0)};
-        surface(f, corner[0], corner[1], corner[2], strips[k].color, ROAD, 0);
-        surface(f, corner[0], corner[2], corner[3], strips[k].color, ROAD, 0);
+        surface(f, corner[0], corner[1], corner[2], strips[k].color, strips[k].kind, 0);
+        surface(f, corner[0], corner[2], corner[3], strips[k].color, strips[k].kind, 0);
         from = to;
     }
 }
 
-// What is seen where nothing was drawn: dusk glow, mountains, stars and
-// what the place's sky is known for.
-Vec sky(const World *w, Vec dir) {
+// The sky with no cloud in it: dusk glow, mountains, stars and what the
+// place's sky is known for. `open` is whether it is the open sky that is
+// seen this way, and nothing that stands before it.
+static Vec clear_sky(const World *w, Vec dir, int *open) {
     static const Vec SNOW = {0.22, 0.24, 0.3};
     const Sky *s = &w->scene->sky;
+    *open = 0;
     if (dir.y < 0) return w->weather->haze;
     double azimuth = atan2(dir.x, dir.z);
     Vec dusk = mul(s->dusk,
@@ -147,9 +156,37 @@ Vec sky(const World *w, Vec dir) {
                fabs(up - v - 0.5) <= half;
     Vec color = star ? add(dusk, mul((Vec){0.6, 0.6, 0.7}, bright)) : dusk;
     if (s->fireworks > 0) color = fireworks(&view, color);
-    // Lightning lights the whole sky from behind the clouds, which let a
-    // share of it through; hills and skyline stand dark before it.
-    static const Vec BOLT = {5.5, 6.0, 8.0};
-    if (w->flash > 0) color = add(color, mul(BOLT, w->flash));
+    if (s->aircraft > 0) color = aircraft(&view, color);
+    *open = 1;
     return s->heavens ? s->heavens(&view, color) : color;
+}
+
+// Clouds are a layer over the place, thick here and thin there, that the
+// wind moves along slowly. How thick it is the way `dir` looks, 0 to 1: the
+// lower one looks, the further off the cloud and the closer its lumps lie.
+static const double CLOUD_HEIGHT = 0.15;                 // of the layer, as the y of a direction that looks level
+static const double CLOUD_LUMPS = 1.6, CLOUD_WIND = 0.03; // lumps to the width of the layer overhead; widths a second
+
+static double cloud(Vec dir, double time) {
+    double across = dir.x / (dir.y + CLOUD_HEIGHT) * CLOUD_LUMPS + time * CLOUD_WIND;
+    double along = dir.z / (dir.y + CLOUD_HEIGHT) * CLOUD_LUMPS;
+    double bend = sin(along * 0.7 + across * 0.4); // lumps, not stripes: each wave bends the other
+    return 0.5 + 0.25 * sin(across + 1.5 * bend) + 0.25 * sin(along * 1.4 - 2.1 * bend);
+}
+
+// What is seen where nothing was drawn: the sky, under the clouds of the
+// weather. They hide a share of the open sky, more where they are thick,
+// and are a little lighter there; lightning lights them up from within, the
+// thick of them most, so that their shapes show, and hills and skyline
+// stand dark before them. What stands far off fades into the haze instead.
+Vec sky(const World *w, Vec dir) {
+    static const Vec BOLT = {1.5, 1.65, 2.2};
+    int open;
+    Vec seen = clear_sky(w, dir, &open);
+    double overcast = w->weather->overcast;
+    if (overcast <= 0) return seen;
+    if (!open) return lerp(seen, w->weather->haze, overcast);
+    double thick = cloud(dir, w->time);
+    Vec lit = add(mul(w->weather->haze, 0.5 + thick), mul(BOLT, w->flash * (0.25 + 0.75 * thick)));
+    return lerp(seen, lit, fmin(1, overcast * (0.8 + 0.3 * thick)));
 }

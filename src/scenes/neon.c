@@ -14,7 +14,7 @@ static const Vec CYAN = {0.2, 0.95, 1.0}, MAGENTA = {1.0, 0.15, 0.85}, VIOLET = 
 static void hologram(Frame *f, World *w, int i, int side) {
     enum { LINES = 9 };
     Pose pose = beside(w, i, side, 10.5);
-    Vec color = NEON[((int)(w->time / 3) + i) % NEON_COUNT];
+    Vec color = flowing_neon(w, i);
     double low = 9 + 8 * rnd(w, i, side, 7), flicker = 1.6 + 0.6 * sin(w->time * 9 + i);
     for (int line = 0; line < LINES; line++) {
         if ((line + (int)(w->time * 4) + i) % 5 == 0) continue; // a line drops out now and then
@@ -83,8 +83,9 @@ static void neon_roadside(Frame *f, World *w, int i, int side, Biome kind) {
     Pose plot = beside(w, i, side, 21 + 5 * rnd(w, i, side, 6));
     building(f, w, plot, i, side, &MEGATOWER);
     // Light runs up the corner of the tower that faces the road.
-    box(f, plot, (Vec){-side * 7.6 - 0.15, 0, -7.6}, (Vec){-side * 7.6 + 0.15, 70, -7.3},
-        NEON[(int)(rnd(w, i, side, 9) * NEON_COUNT)], 2.2);
+    Neon light = neon_sign(w, i, side, 9);
+    box(f, plot, (Vec){-side * 7.6 - 0.15, 0, -7.6}, (Vec){-side * 7.6 + 0.15, 70, -7.3}, light.color,
+        light.glow);
 }
 
 // A wall of towers all the way round, far taller than any city's of today:

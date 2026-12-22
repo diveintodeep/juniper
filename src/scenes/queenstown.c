@@ -50,7 +50,7 @@ Scene QUEENSTOWN = {
     .left_hand = 1, .urban = -0.5,
     .ground = {{0.04, 0.13, 0.05}, {0.09, 0.24, 0.07}, {0.08, 0.16, 0.06}},
     // The lake lies on the left, but for the farms.
-    .drop = {.color = {0.03, 0.09, 0.15}, .depth = 5, .sides = {1, 1, 0}},
+    .drop = {.color = {0.03, 0.09, 0.15}, .depth = 5, .water = 1, .sides = {1, 1, 0}},
     .sky = {.dusk = {0.25, 0.18, 0.25}, .stars = 10, .ridge_base = 0.03, .ridge_height = 0.10, .sharpness = 0.7,
         .snow_line = 0.07},
     .roadside = queenstown_roadside};

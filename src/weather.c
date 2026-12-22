@@ -70,17 +70,19 @@ static double still_row(const Frame *f, int x, int light_row, float inverse_dept
 
 void reflect_in_road(Frame *f, double wet) {
     for (int x = 0; x < f->width; x++) {
-        int above = -1; // the nearest sample up the column that is not road
+        int above = -1; // the nearest sample up the column that is neither road nor water
         for (int y = 0; y < f->height; y++) {
             int at = y * f->width + x;
-            if (f->inverse_depth[at] <= 0 || f->kind[at] != ROAD) {
+            if (f->inverse_depth[at] <= 0 || (f->kind[at] != ROAD && f->kind[at] != WATER)) {
                 above = y;
                 continue;
             }
+            double wet_here = f->kind[at] == WATER ? 1 : wet; // water is a mirror in any weather
+            if (wet_here <= 0) continue;
             int light_row = above - (y - above - 1) / WET_STRETCH, source = light_row * f->width + x;
             double fade = 1 - (y - above) / (WET_REACH * f->height);
             if (above < 0 || source < 0 || fade <= 0) continue;
-            double shine = WET_SHINE * wet * fade, height = sample_point(f, x, y, f->inverse_depth[at]).y;
+            double shine = WET_SHINE * wet_here * fade, height = sample_point(f, x, y, f->inverse_depth[at]).y;
             double furthest = above + WET_FURTHEST * (y - above);
             if (f->kind[source] == LIGHT && still_row(f, x, light_row, f->inverse_depth[source], height) <= furthest)
                 f->color[at] = as_rgb(add(as_vec(f->color[at]), mul(as_vec(f->color[source]), shine)));

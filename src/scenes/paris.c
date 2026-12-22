@@ -36,10 +36,8 @@ static int paris_horizon(const SkyView *v, double *ridge, Vec *lit) {
 // side, draws back, and reaches out to the other as the lamp turns.
 static Vec paris_heavens(const SkyView *v, Vec color) {
     static const Vec BEAM = {0.5, 0.47, 0.38};
-    double turn = cos(v->time * 0.45), reach = 0.6 * fabs(turn), along = turn < 0 ? -v->across : v->across;
-    if (along <= 0 || along >= reach) return color;
-    double off = fabs(v->up - TOWER_SCALE * TOWER_HEIGHT) / (0.002 + 0.02 * along);
-    return off < 1 ? add(color, mul(BEAM, (1 - off) * (1 - along / reach))) : color;
+    double turn = cos(v->time * 0.45);
+    return beam(color, v->across, v->up - TOWER_SCALE * TOWER_HEIGHT, turn < 0 ? -1 : 1, 0, 0.6 * fabs(turn), BEAM);
 }
 
 // Ground colors are per Biome: wild, open, town.
@@ -48,6 +46,6 @@ Scene PARIS = {
     .lettering = {.top = {255, 240, 190}, .bottom = {225, 165, 50}}, // the tower lit in gold
     .urban = 1.0,
     .ground = {{0.06, 0.13, 0.05}, {0.06, 0.13, 0.05}, {0.1, 0.1, 0.11}},
-    .sky = {.dusk = {0.45, 0.2, 0.15}, .stars = 4, .fireworks = 10, .ridge_base = 0.008, .ridge_height = 0.02,
+    .sky = {.dusk = {0.45, 0.2, 0.15}, .stars = 4, .aircraft = 3, .fireworks = 10, .ridge_base = 0.008, .ridge_height = 0.02,
         .horizon = paris_horizon, .heavens = paris_heavens},
     .roadside = paris_roadside};

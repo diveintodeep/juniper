@@ -73,7 +73,7 @@ Scene VANCOUVER = {
         .shadow = {20, 60, 80}}, // aurora over water
     .ground = {{0.14, 0.16, 0.19}, {0.17, 0.17, 0.15}, {0.1, 0.1, 0.12}},
     // The inlet under the bridge.
-    .drop = {.color = {0.03, 0.07, 0.13}, .depth = 24, .sides = {3, 0, 0}},
-    .sky = {.dusk = {0.1, 0.12, 0.25}, .stars = 9, .ridge_base = 0.04, .ridge_height = 0.16, .sharpness = 1,
+    .drop = {.color = {0.03, 0.07, 0.13}, .depth = 24, .water = 1, .sides = {3, 0, 0}},
+    .sky = {.dusk = {0.1, 0.12, 0.25}, .stars = 9, .aircraft = 3, .ridge_base = 0.04, .ridge_height = 0.16, .sharpness = 1,
         .snow_line = 0.09, .horizon = vancouver_horizon, .heavens = vancouver_heavens},
     .roadside = vancouver_roadside};

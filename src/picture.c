@@ -158,11 +158,10 @@ void draw_world(Frame *f, World *w, const Ego *e, const TrafficCar *cars, Air ai
                                  lamps(seen[k].mover, w->time));
     paint(f);
     light_halos(f, w->weather->glare); // before anything falls or is drawn in front of the lamps
-    if (w->weather->wet > 0) {
-        reflect_in_road(f, w->weather->wet); // before anything else is drawn over the road
-        for (int k = 0; k < count; k++)
-            spray(f, seen[k].pose, seen[k].mover, w->weather->wet, w->time);
-    }
+    // Before anything else is drawn over the road.
+    if (w->weather->wet > 0 || w->scene->drop.water) reflect_in_road(f, w->weather->wet);
+    for (int k = 0; k < count && w->weather->wet > 0; k++)
+        spray(f, seen[k].pose, seen[k].mover, w->weather->wet, w->time);
     if (autonomy) draw_autonomy(f, w, e, cars, others, (int)(seen + count - others));
     precipitation(f, w, air);
     paint(f);
@@ -198,8 +197,8 @@ static Vec sky_toward(const Frame *f, const World *w, Vec dir) {
     return sky(w, normalize(dir));
 }
 
-// The sky that sample (x, y) shows where nothing is in front of it: under
-// the clouds of the weather, and blurred as the camera turns.
+// The sky that sample (x, y) shows where nothing is in front of it, blurred
+// as the camera turns.
 static Vec open_sky(const Frame *f, const World *w, int x, int y) {
     double px, py;
     sample_tangents(f, x, y, &px, &py);
@@ -211,7 +210,29 @@ static Vec open_sky(const Frame *f, const World *w, int x, int y) {
                           mul(lerp(f->was_up, f->up, t), py)));
         seen = add(seen, mul(sky_toward(f, w, dir), 1.0 / f->sky_exposures));
     }
-    return lerp(seen, w->weather->haze, w->weather->overcast);
+    return seen;
+}
+
+// Water shows the sky upside down: what stands on the far shore, the glow
+// of dusk, fireworks. It is a mirror lying level, so the image is as tall
+// under the horizon, where the water meets the far shore, as the thing is
+// over it. The ripples shift the image from side to side and up and down as
+// they pass and break it into glints, and the higher a thing stands the
+// fainter it shows, WATER_DEPTH radians up not at all.
+static const double WATER_SHINE = 0.8; // share of the sky's light that water throws back
+static const double WATER_DEPTH = 0.45;
+static const double RIPPLE_SHIFT = 0.006, RIPPLE_HEAVE = 0.12; // rad to the side; share of its height up and down
+static const double RIPPLE_ROWS = 260, RIPPLE_PACE = 2.2;      // ripples a rad; rad/s
+
+static Vec mirrored_sky(const Frame *f, const World *w, int x, int y) {
+    double px, py;
+    sample_tangents(f, x, y, &px, &py);
+    Vec dir = normalize(add(f->forward, add(mul(f->right, px), mul(f->up, py))));
+    if (dir.y >= 0 || -dir.y >= WATER_DEPTH) return (Vec){0, 0, 0};
+    double ripple = sin(dir.y * RIPPLE_ROWS + w->time * RIPPLE_PACE);
+    double turn = RIPPLE_SHIFT * ripple;
+    Vec up = {dir.x + turn * dir.z, -dir.y * (1 + RIPPLE_HEAVE * ripple), dir.z - turn * dir.x};
+    return mul(sky_toward(f, w, up), WATER_SHINE * (0.7 + 0.3 * ripple) * (1 + dir.y / WATER_DEPTH));
 }
 
 // The light of sample (x, y): what was drawn there seen through the haze,
@@ -224,7 +245,9 @@ Light sample_color(const void *picture, int x, int y) {
     Vec color;
     if (inv > 0) {
         double clear = exp(-1 / (inv * w->weather->visibility));
-        color = lerp(w->weather->haze, as_vec(f->color[at]), clear);
+        Vec drawn = as_vec(f->color[at]);
+        if (f->kind[at] == WATER) drawn = add(drawn, mirrored_sky(f, w, x, y));
+        color = lerp(w->weather->haze, drawn, clear);
         if (f->faded[at]) color = lerp(color, open_sky(f, w, x, y), (double)f->faded[at] / FADED_AWAY);
     } else {
         color = open_sky(f, w, x, y);

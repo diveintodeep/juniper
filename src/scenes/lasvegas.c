@@ -134,10 +134,16 @@ static int las_vegas_horizon(const SkyView *v, double *ridge, Vec *lit) {
            pod_tower(v->across + 0.24, v->up, v->time, lit) || downtown(v->across, v->up, 0.4, 0.07, lit);
 }
 
-// A beam of light standing straight up from the Strip.
+// A beam of light standing straight up from the Strip, and searchlights
+// that sweep the sky from its casinos, each at a pace of its own.
 static Vec las_vegas_heavens(const SkyView *v, Vec color) {
+    static const struct { double across, seconds, ahead; } LIGHTS[] = {{-0.3, 20, 0}, {0.14, 27, 9}, {0.36, 16, 5}};
+    static const Vec SWEEP = {0.45, 0.48, 0.6};
     double off = fabs(v->across) / 0.006;
     if (off < 1) color = add(color, mul((Vec){0.8, 0.85, 1.0}, (1 - off) * exp(-v->up * 2.5)));
+    for (int k = 0; k < 3; k++)
+        color = sweeping_beam(color, v->across - LIGHTS[k].across, v->up - 0.03, v->time + LIGHTS[k].ahead,
+                              LIGHTS[k].seconds, 0.55, 0.55, SWEEP);
     return color;
 }
 
@@ -149,6 +155,6 @@ Scene LAS_VEGAS = {
     .urban = 0.1,
     .ground = {{0.24, 0.11, 0.06}, {0.26, 0.13, 0.07}, {0.09, 0.08, 0.09}},
     .drop = {.color = {0.1, 0.045, 0.03}, .depth = 40, .sides = {2, 0, 0}},
-    .sky = {.dusk = {0.55, 0.22, 0.1}, .stars = 2, .fireworks = 10, .ridge_base = 0.02, .ridge_height = 0.07,
+    .sky = {.dusk = {0.55, 0.22, 0.1}, .stars = 2, .aircraft = 6, .fireworks = 10, .ridge_base = 0.02, .ridge_height = 0.07,
         .horizon = las_vegas_horizon, .heavens = las_vegas_heavens},
     .roadside = las_vegas_roadside, .no_rain = 1, .no_snow = 1};

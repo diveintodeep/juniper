@@ -120,7 +120,7 @@ Scene SYDNEY = {
     .left_hand = 1, .urban = 0.1,
     .ground = {{0.07, 0.12, 0.07}, {0.07, 0.12, 0.07}, {0.08, 0.08, 0.09}},
     // The harbor: under the bridge, then on the right.
-    .drop = {.color = {0.03, 0.08, 0.16}, .depth = 30, .sides = {3, 2, 0}},
-    .sky = {.dusk = {0.3, 0.16, 0.25}, .stars = 5, .fireworks = 10, .ridge_base = 0.008, .ridge_height = 0.02,
+    .drop = {.color = {0.03, 0.08, 0.16}, .depth = 30, .water = 1, .sides = {3, 2, 0}},
+    .sky = {.dusk = {0.3, 0.16, 0.25}, .stars = 5, .aircraft = 4, .fireworks = 10, .ridge_base = 0.008, .ridge_height = 0.02,
         .horizon = sydney_horizon},
     .roadside = sydney_roadside, .no_snow = 1};

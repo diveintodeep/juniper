@@ -72,6 +72,7 @@ typedef struct { Vec at, color; double radius; } Halo;
 typedef enum {
     SCENERY, // lit by the moon and the headlights
     ROAD,    // lit the same, and wet in the rain: the road and the ground beside it
+    WATER,   // lit the same, and a mirror in any weather: a river, a harbor, the sea
     LIGHT,   // shines by itself
 } Surface;
 

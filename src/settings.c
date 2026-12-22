@@ -260,6 +260,12 @@ static int set_fireworks(int i, double value) {
     return is_level(value);
 }
 
+static double get_aircraft(int i) { return SCENES[i]->sky.aircraft; }
+static int set_aircraft(int i, double value) {
+    if (is_level(value)) SCENES[i]->sky.aircraft = (Level)value;
+    return is_level(value);
+}
+
 const Table TABLES[] = {
     {"share", "how much of traffic is this kind of vehicle, as a part of all the shares",
      "a number, 0 or above", vehicle_count, vehicle_key, get_share, set_share},
@@ -267,9 +273,11 @@ const Table TABLES[] = {
      "a whole number from 0 to 10", scene_count, scene_key, get_stars, set_stars},
     {"fireworks", "how often fireworks go off over this scene: 0, for never, to 10",
      "a whole number from 0 to 10", scene_count, scene_key, get_fireworks, set_fireworks},
+    {"aircraft", "how often an airplane crosses the sky of this scene: 0, for never, to 10",
+     "a whole number from 0 to 10", scene_count, scene_key, get_aircraft, set_aircraft},
 };
 const int TABLE_COUNT = sizeof(TABLES) / sizeof(TABLES[0]);
-_Static_assert(LEVEL_MOST == 10, "the most that stars and fireworks say they take");
+_Static_assert(LEVEL_MOST == 10, "the most that stars, fireworks and aircraft say they take");
 
 // --- The settings file ------------------------------------------------------
 

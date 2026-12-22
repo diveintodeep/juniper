@@ -35,7 +35,8 @@ void precipitation(Frame *f, const World *w, Air air);
 
 // Call it after light_halos(), whose halos it throws back too.
 // A road that is `wet` (0 to 1) throws back the lights that stand on it or
-// beside it. Everything on the road must have been painted.
+// beside it, and so does water, however dry the weather. Everything on the
+// road must have been painted.
 void reflect_in_road(Frame *f, double wet);
 
 // Water thrown up from a `wet` road by the wheels of `m`, drawn at `pose`.

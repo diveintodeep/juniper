@@ -86,7 +86,7 @@ Scene POSITANO = {
     .urban = 0.5,
     .ground = {{0.13, 0.14, 0.11}, {0.13, 0.14, 0.11}, {0.13, 0.14, 0.11}},
     // The sea, far below on the right.
-    .drop = {.color = {0.02, 0.07, 0.14}, .depth = 45, .sides = {2, 2, 2}},
+    .drop = {.color = {0.02, 0.07, 0.14}, .depth = 45, .water = 1, .sides = {2, 2, 2}},
     .sky = {.dusk = {0.3, 0.15, 0.25}, .stars = 7, .ridge_base = 0.03, .ridge_height = 0.11, .sharpness = 0.5,
         .horizon = positano_horizon, .heavens = positano_heavens},
     .roadside = positano_roadside, .one_way = 1, .no_snow = 1};

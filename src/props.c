@@ -97,6 +97,50 @@ void plant(Frame *f, World *w, int i, int side, const Planting *p) {
 const Vec NEON[NEON_COUNT] = {
     {1.0, 0.2, 0.6}, {0.2, 0.9, 1.0}, {1.0, 0.15, 0.1}, {1.0, 0.75, 0.15}, {0.3, 1.0, 0.4}};
 
+static const double NEON_GLOW = 2.2;
+static const double NEON_FLOWS = 0.1, NEON_STUTTERS = 0.1;  // share of the signs that do
+static const double FLOW_SECONDS = 3;                       // a flowing sign stays one color this long
+static const double STUTTER_EVERY = 6, STUTTER_SECONDS = 1.2, STUTTER_DIP = 0.3; // s, s, and s a dip lasts
+static const double STUTTER_GLOW = 0.3;                     // of its light, in a dip
+
+Vec flowing_neon(const World *w, int which) {
+    return NEON[((int)(w->time / FLOW_SECONDS) + which) % NEON_COUNT];
+}
+
+Neon neon_sign(World *w, int i, int side, int k) {
+    double pick = rnd(w, i, side, k) * NEON_COUNT, manner = pick - floor(pick); // its color, and how it burns
+    Neon sign = {NEON[(int)pick], NEON_GLOW};
+    if (manner < NEON_FLOWS) sign.color = flowing_neon(w, i);
+    else if (manner < NEON_FLOWS + NEON_STUTTERS) {
+        // Every few seconds, at a moment of its own, the tube dips twice.
+        double since = fmod(w->time + i * 1.7, STUTTER_EVERY);
+        if (since < STUTTER_SECONDS && fmod(since, 2 * STUTTER_DIP) < STUTTER_DIP) sign.glow *= STUTTER_GLOW;
+    }
+    return sign;
+}
+
+// Whether a window is lit: the one of segment `i` on `side` that is drawn
+// with `k`, in a building where a `share` of them are. Most stay as they
+// are; in a few somebody comes home or goes to bed every so often, each at
+// a moment of its own, and as many are lit as before.
+static const double WINDOWS_CHANGE = 0.2, WINDOW_SECONDS = 9; // share of them that do; s from one change to the next
+
+static int window_lit(World *w, int i, int side, int k, double share) {
+    double pick = rnd(w, i, side, k), manner = pick * 97 - floor(pick * 97); // a second number out of the first
+    if (manner >= WINDOWS_CHANGE) return pick < share;
+    return scatter(pick * 1000, floor(w->time / WINDOW_SECONDS + manner / WINDOWS_CHANGE)) < share;
+}
+
+// The light in that window. Rooms are not lit alike: half have the light
+// the place is known for, and the rest a white tube or a bluish one.
+static Vec window_light(World *w, int i, int side, int k, Vec usual) {
+    static const Vec WHITE_TUBE = {0.92, 0.94, 0.9}, BLUISH_TUBE = {0.68, 0.84, 1.0};
+    static const double TUBE = 0.65; // how far the light of a tube is from the usual light toward its own color
+    double lamp = rnd(w, i, side, k + 4000);
+    if (lamp < 0.5) return usual;
+    return lerp(usual, lamp < 0.75 ? WHITE_TUBE : BLUISH_TUBE, TUBE);
+}
+
 void building(Frame *f, World *w, Pose pose, int i, int side, const BuildingStyle *b) {
     double half_x = b->half_width * (0.8 + 0.4 * rnd(w, i, side, 20)), half_z = b->half_depth;
     double tall = rnd(w, i, side, 21), height = b->min_height + b->extra_height * tall * tall;
@@ -112,28 +156,30 @@ void building(Frame *f, World *w, Pose pose, int i, int side, const BuildingStyl
         double y = 1.2 + 3 * floor_no;
         for (int col = 0; col < 4; col++) {
             double z = -half_z + (col + 0.3) * half_z / 2, x = -half_x + (col + 0.3) * half_x / 2;
-            if (rnd(w, i, side, 100 + floor_no * 8 + col) < b->lit)
+            int road_window = 100 + floor_no * 8 + col, back_window = road_window + 4;
+            if (window_lit(w, i, side, road_window, b->lit))
                 quad(f, place(pose, road_x, y, z), place(pose, road_x, y, z + half_z / 4),
                      place(pose, road_x, y + 1.6, z + half_z / 4),
-                     place(pose, road_x, y + 1.6, z), b->window, 1.6);
-            if (rnd(w, i, side, 104 + floor_no * 8 + col) < b->lit)
+                     place(pose, road_x, y + 1.6, z), window_light(w, i, side, road_window, b->window), 1.6);
+            if (window_lit(w, i, side, back_window, b->lit))
                 quad(f, place(pose, x, y, back_z), place(pose, x + half_x / 4, y, back_z),
                      place(pose, x + half_x / 4, y + 1.6, back_z),
-                     place(pose, x, y + 1.6, back_z), b->window, 1.6);
+                     place(pose, x, y + 1.6, back_z), window_light(w, i, side, back_window, b->window), 1.6);
         }
     }
     if (b->neon && height > 7) {
         double x = -side * (half_x + 0.5), z = (rnd(w, i, side, 22) - 0.5) * half_z;
-        box(f, pose, (Vec){x - 0.4, 3, z - 0.15}, (Vec){x + 0.4, fmin(height - 1, 11), z + 0.15},
-            NEON[(int)(rnd(w, i, side, 23) * NEON_COUNT)], 2.2);
+        Neon sign = neon_sign(w, i, side, 23);
+        box(f, pose, (Vec){x - 0.4, 3, z - 0.15}, (Vec){x + 0.4, fmin(height - 1, 11), z + 0.15}, sign.color,
+            sign.glow);
     }
 }
 
 // A neon sign board reaching over the pavement beside segment `i`.
 void sign_board(Frame *f, World *w, int i, int side) {
     double y = 7 + 6 * rnd(w, i, side, 7);
-    box(f, beside(w, i, side, 9), (Vec){-2.2, y, -0.15}, (Vec){2.2, y + 1.6, 0.15},
-        NEON[(int)(rnd(w, i, side, 8) * NEON_COUNT)], 2.2);
+    Neon sign = neon_sign(w, i, side, 8);
+    box(f, beside(w, i, side, 9), (Vec){-2.2, y, -0.15}, (Vec){2.2, y + 1.6, 0.15}, sign.color, sign.glow);
 }
 
 static const double LAMP_HALO = 1.1, LAMP_HALO_SHARE = 0.07; // m, and of the lamp's light
@@ -270,4 +316,47 @@ Vec fireworks(const SkyView *v, Vec color) {
         color = add(color, mul(lerp((Vec){1, 1, 1}, tint, fmin(1, age * 4)), 3 * fade));
     }
     return color;
+}
+
+Vec beam(Vec color, double x, double y, double toward_x, double toward_y, double reach, Vec light) {
+    double along = x * toward_x + y * toward_y;
+    if (along <= 0 || along >= reach) return color;
+    double off = fabs(x * toward_y - y * toward_x) / (0.002 + 0.02 * along);
+    return off < 1 ? add(color, mul(light, (1 - off) * (1 - along / reach))) : color;
+}
+
+// This is asked for every bit of sky, so it keeps to what is cheap: the
+// beam swings at an even pace, and its direction is as good as of length 1.
+Vec sweeping_beam(Vec color, double x, double y, double time, double seconds, double lean, double reach,
+                  Vec light) {
+    if (fabs(x) >= reach || y <= 0 || y >= reach) return color;
+    double turn = time / seconds, swing = lean * (4 * fabs(turn - floor(turn) - 0.5) - 1);
+    return beam(color, x, y, swing, 1 - swing * swing / 2, reach, light);
+}
+
+// Aircraft over a city: time goes by in stretches, and in some of them an
+// airplane crosses the sky ahead. It is high and far: a point of light, the
+// red beacon that warns other aircraft, which swells and fades about once a
+// second, and it takes its time over the crossing.
+static const double FLIGHT_SECONDS = 60, FLIGHT_CHANCE = 0.9; // a stretch; of one in it where the sky has the most
+static const double FLIGHT_SPAN = 0.7;       // rad to either side of ahead that it crosses in a stretch
+// It flies over the towers on the horizon, which reach 0.2 rad: at the top
+// of what the camera behind the car sees of the sky, which ends at 0.24,
+// and beyond it, where only a camera that looks up finds it.
+static const double FLIGHT_FLOOR = 0.21, FLIGHT_CEILING = 0.30; // rad: none flies lower, none higher
+// No lower than a row of a small picture is tall, or it would come and go
+// between the rows.
+static const double BEACON_WIDTH = 0.008, BEACON_HEIGHT = 0.012; // rad
+static const double BEACON_SECONDS = 1.2;    // from one swell of the beacon to the next
+static const Vec BEACON = {1.0, 0.12, 0.08};
+
+Vec aircraft(const SkyView *v, Vec color) {
+    if (v->up > FLIGHT_CEILING) return color; // most of the sky is above them all
+    double clock = v->time / FLIGHT_SECONDS, flight = floor(clock), gone = clock - flight;
+    if (scatter(flight, 61) > FLIGHT_CHANCE * share_of(v->sky->aircraft)) return color;
+    double way = (2 * gone - 1) * FLIGHT_SPAN * (scatter(flight, 63) < 0.5 ? 1 : -1); // to the right, or to the left
+    double x = v->across + LANDMARK_SIDE - way, y = v->up - (FLIGHT_FLOOR + (FLIGHT_CEILING - FLIGHT_FLOOR - BEACON_HEIGHT) * scatter(flight, 64));
+    if (fabs(x) > BEACON_WIDTH / 2 || fabs(y) > BEACON_HEIGHT / 2) return color;
+    double swell = 0.5 + 0.5 * sin(v->time * TWO_PI / BEACON_SECONDS);
+    return add(color, mul(BEACON, 0.2 + 2.2 * swell * swell * swell));
 }

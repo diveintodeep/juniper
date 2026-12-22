@@ -104,7 +104,7 @@ Scene SEOUL = {
     .key = "seoul", .name = "Seoul",
     .lettering = {.top = {255, 75, 90}, .bottom = {70, 150, 255}}, // red over blue
     .ground = {{0.05, 0.12, 0.06}, {0.05, 0.12, 0.06}, {0.05, 0.12, 0.06}},
-    .drop = {.color = {0.03, 0.08, 0.17}, .depth = 11, .sides = {3, 2, 2}},
-    .sky = {.dusk = {0.3, 0.16, 0.2}, .stars = 2, .fireworks = 10, .ridge_base = 0.02, .ridge_height = 0.05,
+    .drop = {.color = {0.03, 0.08, 0.17}, .depth = 11, .water = 1, .sides = {3, 2, 2}},
+    .sky = {.dusk = {0.3, 0.16, 0.2}, .stars = 2, .aircraft = 4, .fireworks = 10, .ridge_base = 0.02, .ridge_height = 0.05,
         .horizon = seoul_horizon},
     .roadside = seoul_roadside};

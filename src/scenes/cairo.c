@@ -89,7 +89,7 @@ Scene CAIRO = {
     .urban = 0.1,
     .ground = {{0.3, 0.22, 0.1}, {0.09, 0.15, 0.06}, {0.14, 0.12, 0.09}},
     // The Nile runs beside the groves.
-    .drop = {.color = {0.03, 0.08, 0.1}, .depth = 4, .sides = {0, 2, 0}},
-    .sky = {.dusk = {0.3, 0.13, 0.22}, .stars = 8, .ridge_base = 0.006, .ridge_height = 0.015,
+    .drop = {.color = {0.03, 0.08, 0.1}, .depth = 4, .water = 1, .sides = {0, 2, 0}},
+    .sky = {.dusk = {0.3, 0.13, 0.22}, .stars = 8, .aircraft = 2, .ridge_base = 0.006, .ridge_height = 0.015,
         .horizon = cairo_horizon, .heavens = cairo_heavens},
     .roadside = cairo_roadside, .no_rain = 1, .no_snow = 1};

@@ -97,5 +97,25 @@ int downtown(double across, double up, double half_width, double tallest, Vec *c
 
 // Fireworks in the sky ahead: the color to see in place of `color`.
 Vec fireworks(const SkyView *v, Vec color);
+// An airplane, high and far, crossing the sky ahead: a point of light that
+// swells and fades. The color to see in place of `color`.
+Vec aircraft(const SkyView *v, Vec color);
+// A beam of light in the sky, seen (x, y) radians from its lamp: it points
+// the way (toward_x, toward_y), a direction of length 1, widens as it goes
+// and is spent after `reach` radians. The color to see in place of `color`.
+Vec beam(Vec color, double x, double y, double toward_x, double toward_y, double reach, Vec light);
+// A beam that sweeps from side to side of straight up, as far as `lean`
+// (well under 1) and back once in `seconds`.
+Vec sweeping_beam(Vec color, double x, double y, double time, double seconds, double lean, double reach,
+                  Vec light);
+
+// The light of a neon sign: most burn steadily, a few move on to another
+// color every few seconds, and a few have a tube that stutters now and then.
+typedef struct { Vec color; double glow; } Neon;
+// The sign of segment `i` on `side` whose color is drawn with `k`.
+Neon neon_sign(World *w, int i, int side, int k);
+// A neon color that moves on to the next every few seconds; `which` tells
+// one light from another.
+Vec flowing_neon(const World *w, int which);
 
 #endif

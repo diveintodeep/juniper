@@ -51,6 +51,6 @@ Scene LOS_ANGELES = {
     .key = "losangeles", .name = "Los Angeles",
     .lettering = {.top = {255, 205, 90}, .bottom = {255, 70, 120}}, // sunset over the boulevard
     .ground = {{0.12, 0.11, 0.05}, {0.10, 0.12, 0.05}, {0.08, 0.08, 0.09}},
-    .sky = {.dusk = {0.55, 0.2, 0.12}, .stars = 3, .ridge_base = 0.012, .ridge_height = 0.05,
+    .sky = {.dusk = {0.55, 0.2, 0.12}, .stars = 3, .aircraft = 6, .ridge_base = 0.012, .ridge_height = 0.05,
         .horizon = los_angeles_horizon},
     .roadside = los_angeles_roadside, .no_snow = 1};

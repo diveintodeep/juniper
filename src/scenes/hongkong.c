@@ -119,7 +119,7 @@ Scene HONG_KONG = {
         .shadow = {110, 40, 200}}, // neon signs
     .left_hand = 1, .urban = 0.2,
     .ground = {{0.08, 0.08, 0.09}, {0.08, 0.08, 0.09}, {0.08, 0.08, 0.09}},
-    .drop = {.color = {0.03, 0.07, 0.13}, .depth = 6, .sides = {2, 2, 0}},
-    .sky = {.dusk = {0.35, 0.18, 0.22}, .stars = 1, .fireworks = 10, .ridge_base = 0.03, .ridge_height = 0.08,
+    .drop = {.color = {0.03, 0.07, 0.13}, .depth = 6, .water = 1, .sides = {2, 2, 0}},
+    .sky = {.dusk = {0.35, 0.18, 0.22}, .stars = 1, .aircraft = 5, .fireworks = 10, .ridge_base = 0.03, .ridge_height = 0.08,
         .sharpness = 0.3, .horizon = hongkong_horizon},
     .roadside = hongkong_roadside, .no_snow = 1};
