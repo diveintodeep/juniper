@@ -432,12 +432,23 @@ typedef struct {
     int over_belt;
 } Span;
 
+// One side of a car, to draw on.
+typedef struct {
+    Frame *f;
+    Pose pose;
+    const Shape *shape;
+    int side;
+} Flank;
+
 // A band around a corner of the nose or the tail between `z0` and `z1`, over `span` and
 // `layers` thin layers out of the panel. The body must not bend between the
 // two.
-static void corner_band(Frame *f, Pose pose, const Shape *shape, int side, double z0, double z1,
-                        Span span, int layers, Vec color, double glow) {
-    Station a = section(shape, z0), b = section(shape, z1);
+static void corner_band(const Flank *on, double z0, double z1, Span span, int layers, Vec color,
+                        double glow) {
+    Frame *f = on->f;
+    Pose pose = on->pose;
+    int side = on->side;
+    Station a = section(on->shape, z0), b = section(on->shape, z1);
     double a_from = span.over_belt ? a.belt : 0, b_from = span.over_belt ? b.belt : 0;
     // Out from the panel sideways and toward that end of the car, so it
     // clears the panel at any angle.
@@ -463,13 +474,16 @@ static const double NOSE_CORNER[NOSE_CORNER_CUTS] = {2.23, 2.32, 2.38};
 static const double TAIL_CORNER[2] = {-2.275, -2.18}; // and around the corners of its tail
 
 // A small patch on the lower side of the body, from `z0` to `z1` along the
-// car and from `low` to `high` over the road.
-static void side_patch(Frame *f, Pose pose, const Shape *shape, int side, double z0, double z1,
-                       double low, double high, Vec color, double glow) {
-    Station a = section(shape, z0), b = section(shape, z1);
-    quad(f, skin(pose, a, side, lower_side(a, low), 0.012), skin(pose, b, side, lower_side(b, low), 0.012),
-         skin(pose, b, side, lower_side(b, high), 0.012), skin(pose, a, side, lower_side(a, high), 0.012),
-         color, glow);
+// car and over `span`.
+static void side_patch(const Flank *on, double z0, double z1, Span span, Vec color, double glow) {
+    Pose pose = on->pose;
+    int side = on->side;
+    Station a = section(on->shape, z0), b = section(on->shape, z1);
+    double a_from = span.over_belt ? a.belt : 0, b_from = span.over_belt ? b.belt : 0;
+    quad(on->f, skin(pose, a, side, lower_side(a, a_from + span.low), 0.012),
+         skin(pose, b, side, lower_side(b, b_from + span.low), 0.012),
+         skin(pose, b, side, lower_side(b, b_from + span.high), 0.012),
+         skin(pose, a, side, lower_side(a, a_from + span.high), 0.012), color, glow);
 }
 
 static const double DOOR_HANDLE[2] = {0.02, -1.12}; // m along the car
@@ -495,11 +509,12 @@ static void trim(Frame *f, Pose pose, const Shape *shape, Vec paint, Lamps lamps
     box(f, pose, (Vec){-0.26, 0.36, 2.385}, (Vec){0.26, 0.47, 2.40}, PLATE, 0);
     for (int side = -1; side <= 1; side += 2) {
         int signalling = lamps.indicator == side;
+        Flank flank = {f, pose, shape, side};
         // The band and both light bars wrap around the rounded corners.
-        corner_band(f, pose, shape, side, TAIL_CORNER[0], TAIL_CORNER[1], (Span){0.96, 1.09, 0}, 1, TRIM, 0);
-        corner_band(f, pose, shape, side, TAIL_CORNER[1], -2.08, (Span){0.96, 1.09, 0}, 1, TRIM, 0);
-        corner_band(f, pose, shape, side, TAIL_CORNER[0], TAIL_CORNER[1], (Span){1.01, 1.05, 0}, 2, TAIL_LIGHT, tail);
-        corner_band(f, pose, shape, side, TAIL_CORNER[1], -2.14, (Span){1.01, 1.05, 0}, 2, TAIL_LIGHT, tail);
+        corner_band(&flank, TAIL_CORNER[0], TAIL_CORNER[1], (Span){0.96, 1.09, 0}, 1, TRIM, 0);
+        corner_band(&flank, TAIL_CORNER[1], -2.08, (Span){0.96, 1.09, 0}, 1, TRIM, 0);
+        corner_band(&flank, TAIL_CORNER[0], TAIL_CORNER[1], (Span){1.01, 1.05, 0}, 2, TAIL_LIGHT, tail);
+        corner_band(&flank, TAIL_CORNER[1], -2.14, (Span){1.01, 1.05, 0}, 2, TAIL_LIGHT, tail);
         box(f, pose, (Vec){side * 0.69 - 0.09, 0.40, -2.385}, (Vec){side * 0.69 + 0.09, 0.57, -2.265},
             paint, 0); // corner of the bumper
         box(f, pose, (Vec){side * 0.50 - 0.09, 0.53, -2.40}, (Vec){side * 0.50 + 0.09, 0.56, -2.39},
@@ -509,21 +524,21 @@ static void trim(Frame *f, Pose pose, const Shape *shape, Vec paint, Lamps lamps
         // an air duct runs down the corner from there.
         for (int k = 0; k + 1 < NOSE_CORNER_CUTS; k++) {
             double z0 = NOSE_CORNER[k], z1 = NOSE_CORNER[k + 1];
-            corner_band(f, pose, shape, side, z0, z1, (Span){-0.005, 0.035, 1}, 1,
+            corner_band(&flank, z0, z1, (Span){-0.005, 0.035, 1}, 1,
                         signalling ? AMBER : HEAD_LIGHT, signalling ? INDICATOR_GLOW : 4);
-            corner_band(f, pose, shape, side, z0, z1, HEADLIGHT_POCKET, 1, TRIM, 0);
-            corner_band(f, pose, shape, side, z0, z1, HEADLIGHT, 2, HEAD_LIGHT, 3);
-            corner_band(f, pose, shape, side, z0, z1, (Span){0.17, 0.26, 0}, 1, PLASTIC, 0); // chin
+            corner_band(&flank, z0, z1, HEADLIGHT_POCKET, 1, TRIM, 0);
+            corner_band(&flank, z0, z1, HEADLIGHT, 2, HEAD_LIGHT, 3);
+            corner_band(&flank, z0, z1, (Span){0.17, 0.26, 0}, 1, PLASTIC, 0); // chin
         }
-        corner_band(f, pose, shape, side, 2.25, 2.30, (Span){0.30, HEADLIGHT_POCKET.low, 0}, 1, TRIM, 0);
+        corner_band(&flank, 2.25, 2.30, (Span){0.30, HEADLIGHT_POCKET.low, 0}, 1, TRIM, 0);
         head_halo(f, pose, (Vec){side * 0.80, (HEADLIGHT.low + HEADLIGHT.high) / 2, NOSE_CORNER[NOSE_CORNER_CUTS - 1]});
         // The housing of the camera on the fender, behind the front wheel:
         // the side repeater is in it.
-        side_patch(f, pose, shape, side, 1.14, 1.21, 0.79, 0.83, signalling ? AMBER : TRIM,
+        side_patch(&flank, 1.14, 1.21, (Span){0.79, 0.83, 0}, signalling ? AMBER : TRIM,
                    signalling ? INDICATOR_GLOW : 0);
         // The door handles lie flush: a dark dash at the rear edge of each door.
         for (int door = 0; door < 2; door++)
-            side_patch(f, pose, shape, side, DOOR_HANDLE[door] - 0.06, DOOR_HANDLE[door] + 0.06, 0.95, 0.98, TRIM, 0);
+            side_patch(&flank, DOOR_HANDLE[door] - 0.06, DOOR_HANDLE[door] + 0.06, (Span){0.95, 0.98, 0}, TRIM, 0);
         if (signalling) {
             // Behind, the lamp that wraps around the corner.
             indicator(f, pose, (Vec){side * 0.72, 1.03, -2.315}, (Vec){0.07, 0.03, 0.02});
