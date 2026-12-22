@@ -42,15 +42,15 @@ static void cairo_roadside(Frame *f, World *w, int i, int side, Biome kind) {
         boats(f, w, i, side, 0.3);
         return;
     }
-    if (i % 4 == 1) palm(f, beside(w, i, side, 8.6), 0.85, rnd(w, i, side, 3), PALM_GREEN);
+    if (i % 4 == 1) tree(f, &PALM, beside(w, i, side, 8.6), 0.85, rnd(w, i, side, 3), PALM_GREEN);
     if (kind == WILD) { // desert
-        plant(f, w, i, side, &(Planting){shrub, (Vec){0.24, 0.2, 0.1}, 1, 0.1, 10, 0});
+        plant(f, w, i, side, &(Planting){&SHRUB, (Vec){0.24, 0.2, 0.1}, 1, 0.1, 10, 0});
         if (rnd(w, i, side, 30) < 0.05) {
             Pose spot = beside(w, i, side, 11 + 35 * rnd(w, i, side, 31));
             camel(f, turned(spot, TWO_PI * rnd(w, i, side, 32)));
         }
     } else if (kind == OPEN) { // date groves on the bank
-        plant(f, w, i, side, &(Planting){palm, PALM_GREEN, 3, 0.45, 12, 0});
+        plant(f, w, i, side, &(Planting){&PALM, PALM_GREEN, 3, 0.45, 12, 0});
     } else {
         if (i % 8 == 0) street_lamp(f, beside(w, i, side, 6.8), side);
         if (side > 0 && i % 2) return; // fewer roofs toward the pyramids

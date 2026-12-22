@@ -7,12 +7,9 @@
 #include "../props.h"
 
 // Acacia: a bare trunk under a wide, flat crown.
-static void acacia(Frame *f, Pose pose, double scale, double variety, Vec color) {
-    static const Ring CROWN[] = {{3.5, 0.0}, {3.8, 3.3}, {4.4, 3.7}, {4.9, 2.4}, {5.1, 0.0}};
-    static const Ring TRUNK[] = {{0, 0.28}, {3.7, 0.16}};
-    lathe(f, pose, TRUNK, 2, scale, 0, BARK);
-    lathe(f, pose, CROWN, 5, scale, variety * TWO_PI, shade(color, variety));
-}
+static const Tree ACACIA = {.trunk = {{0, 0.28}, {3.7, 0.16}}, .trunk_rings = 2,
+                            .crown = {{3.5, 0.0}, {3.8, 3.3}, {4.4, 3.7}, {4.9, 2.4}, {5.1, 0.0}},
+                            .crown_rings = 5};
 
 static void giraffe(Frame *f, Pose pose) {
     static const Vec HIDE = {0.62, 0.45, 0.18};
@@ -45,8 +42,8 @@ static void nairobi_roadside(Frame *f, World *w, int i, int side, Biome kind) {
         .half_width = 4, .half_depth = 4.5, .min_height = 3, .extra_height = 0.5, .roof_height = 3,
         .roof_inset = 0.9, .lit = 0.6};
     static const Vec ACACIA_GREEN = {0.17, 0.25, 0.07}, DRY_GRASS = {0.3, 0.26, 0.1};
-    plant(f, w, i, side, &(Planting){acacia, ACACIA_GREEN, 2, kind == WILD ? 0.3 : 0.07, 10, 0});
-    plant(f, w, i, side, &(Planting){shrub, DRY_GRASS, 1, 0.25, 8.5, 10});
+    plant(f, w, i, side, &(Planting){&ACACIA, ACACIA_GREEN, 2, kind == WILD ? 0.3 : 0.07, 10, 0});
+    plant(f, w, i, side, &(Planting){&SHRUB, DRY_GRASS, 1, 0.25, 8.5, 10});
     if (kind == TOWN) {
         if (i % 9 == 0) building(f, w, beside(w, i, side, 18 + 8 * rnd(w, i, side, 6)), i, side, &LODGE);
         return;

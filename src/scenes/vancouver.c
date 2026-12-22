@@ -38,13 +38,13 @@ static void vancouver_roadside(Frame *f, World *w, int i, int side, Biome kind) 
         boats(f, w, i, side, 0.15);
     } else if (kind == OPEN) { // conifers, and maples in autumn colors
         Vec color = AUTUMN[(int)(rnd(w, i, side, 9) * 3)];
-        plant(f, w, i, side, &(Planting){conifer, SNOWY_PINE, 3, 0.6, 8.5, 0});
-        plant(f, w, i, side, &(Planting){broadleaf, color, 1, 0.3, 9, 20});
+        plant(f, w, i, side, &(Planting){&CONIFER, SNOWY_PINE, 3, 0.6, 8.5, 0});
+        plant(f, w, i, side, &(Planting){&BROADLEAF, color, 1, 0.3, 9, 20});
     } else {
         if (i % 5 == 0)
             building(f, w, beside(w, i, side, 17 + 6 * rnd(w, i, side, 6)), i, side, &GLASS_TOWER);
         if (i % 8 == 0) street_lamp(f, beside(w, i, side, 6.8), side);
-        plant(f, w, i, side, &(Planting){conifer, SNOWY_PINE, 1, 0.15, 34, 0});
+        plant(f, w, i, side, &(Planting){&CONIFER, SNOWY_PINE, 1, 0.15, 34, 0});
     }
 }
 

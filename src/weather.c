@@ -6,11 +6,15 @@
 
 // The first is the default.
 const Weather WEATHERS[] = {
-    [CLEAR] = {"clear", "Clear", 90, {0.012, 0.010, 0.018}, 0, {0}, 0, 1},
-    [RAIN] = {"rain", "Rain", 60, {0.018, 0.02, 0.028}, 0.75,
-     {1100, 9.0, 0, 0.045, 0.02, {0.55, 0.65, 0.8}, 0.9}, 1, 1.7, 0.3},
-    [SNOW] = {"snow", "Snow", 50, {0.045, 0.045, 0.055}, 0.85,
-     {900, 1.6, 0.5, 0.03, 0.05, {0.9, 0.92, 1.0}, 1.3}, 0, 1.4},
+    [CLEAR] = {"clear", "Clear", .visibility = 90, .haze = {0.012, 0.010, 0.018}, .glare = 1},
+    [RAIN] = {"rain", "Rain", .visibility = 60, .haze = {0.018, 0.02, 0.028}, .overcast = 0.75,
+              .falling = {.count = 1100, .fall = 9.0, .exposure = 0.045, .width = 0.02,
+                          .color = {0.55, 0.65, 0.8}, .glow = 0.9},
+              .wet = 1, .glare = 1.7, .lightning = 0.3},
+    [SNOW] = {"snow", "Snow", .visibility = 50, .haze = {0.045, 0.045, 0.055}, .overcast = 0.85,
+              .falling = {.count = 900, .fall = 1.6, .sway = 0.5, .exposure = 0.03, .width = 0.05,
+                          .color = {0.9, 0.92, 1.0}, .glow = 1.3},
+              .glare = 1.4},
 };
 const int WEATHER_COUNT = sizeof(WEATHERS) / sizeof(WEATHERS[0]);
 

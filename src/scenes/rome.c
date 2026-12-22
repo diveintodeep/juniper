@@ -10,18 +10,12 @@
 static const Vec PINE_GREEN = {0.08, 0.2, 0.09}, MARBLE = {0.6, 0.56, 0.48};
 
 // Stone pine: a tall bare trunk under a wide crown like an umbrella.
-static void stone_pine(Frame *f, Pose pose, double scale, double variety, Vec color) {
-    static const Ring CROWN[] = {{6.4, 0.0}, {6.6, 3.4}, {7.4, 3.6}, {8.3, 2.4}, {8.7, 0.0}};
-    static const Ring TRUNK[] = {{0, 0.3}, {6.6, 0.18}};
-    lathe(f, pose, TRUNK, 2, scale, 0, BARK);
-    lathe(f, pose, CROWN, 5, scale, variety * TWO_PI, shade(color, variety));
-}
+static const Tree STONE_PINE = {.trunk = {{0, 0.3}, {6.6, 0.18}}, .trunk_rings = 2,
+                                .crown = {{6.4, 0.0}, {6.6, 3.4}, {7.4, 3.6}, {8.3, 2.4}, {8.7, 0.0}},
+                                .crown_rings = 5};
 
 // Cypress: a dark, narrow flame of a tree.
-static void cypress(Frame *f, Pose pose, double scale, double variety, Vec color) {
-    static const Ring FLAME[] = {{0, 0.3}, {1.0, 0.9}, {4.5, 0.8}, {9, 0.0}};
-    lathe(f, pose, FLAME, 4, scale, variety * TWO_PI, shade(color, variety));
-}
+static const Tree CYPRESS = {.crown = {{0, 0.3}, {1.0, 0.9}, {4.5, 0.8}, {9, 0.0}}, .crown_rings = 4};
 
 // A column left standing from a temple, whole or broken off.
 static void column(Frame *f, Pose pose, double height) {
@@ -93,17 +87,17 @@ static void rome_roadside(Frame *f, World *w, int i, int side, Biome kind) {
         .wall = {0.42, 0.27, 0.13}, .roof = {0.4, 0.16, 0.08}, .window = {1.0, 0.8, 0.45},
         .half_width = 5.5, .half_depth = 7, .min_height = 11, .extra_height = 7, .roof_height = 1.6,
         .roof_inset = 0.5, .lit = 0.4};
-    if (i % 4 == 1) stone_pine(f, beside(w, i, side, 8.8), 0.95, rnd(w, i, side, 3), PINE_GREEN);
+    if (i % 4 == 1) tree(f, &STONE_PINE, beside(w, i, side, 8.8), 0.95, rnd(w, i, side, 3), PINE_GREEN);
     if (i % 200 == 100 && side < 0) triumphal_arch(f, w, segment(w, i));
     if (side < 0 && kind != TOWN) aqueduct(f, w, i, side);
     if (kind == WILD) { // ruins among cypresses
-        plant(f, w, i, side, &(Planting){cypress, PINE_GREEN, 2, 0.3, 12, 0});
+        plant(f, w, i, side, &(Planting){&CYPRESS, PINE_GREEN, 2, 0.3, 12, 0});
         if (i % 60 == 40 && side > 0) temple(f, beside(w, i, side, 21), side);
         if (i % 30 < 8 && i % 2 == 0) // a row of columns, some broken off
             column(f, beside(w, i, side, 14), rnd(w, i, side, 30) < 0.6 ? 8 : 2 + 4 * rnd(w, i, side, 31));
     } else if (kind == OPEN) {
-        plant(f, w, i, side, &(Planting){stone_pine, PINE_GREEN, 2, 0.3, 14, 0});
-        plant(f, w, i, side, &(Planting){cypress, PINE_GREEN, 1, 0.15, 12, 20});
+        plant(f, w, i, side, &(Planting){&STONE_PINE, PINE_GREEN, 2, 0.3, 14, 0});
+        plant(f, w, i, side, &(Planting){&CYPRESS, PINE_GREEN, 1, 0.15, 12, 20});
     } else {
         if (i % 8 == 0) street_lamp(f, beside(w, i, side, 6.8), side);
         if (side > 0 && i % 2) return; // fewer roofs toward the Colosseum

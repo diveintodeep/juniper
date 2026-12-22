@@ -49,7 +49,7 @@ static void cliff(Frame *f, World *w, int i, int side, int terraces, double rise
         if (rise > 0 && row == 2 && i % 90 == 45) tiled_dome(f, spot);
         else if ((i + row) % 2 == 0 && pick < 0.88)
             building(f, w, spot, i + row, side, &HOUSES[(int)(rnd(w, i, side, 60 + row) * HOUSE_COLORS)]);
-        else if ((i + row) % 2 == 0) broadleaf(f, spot, 0.5, pick, LEMON_GREEN);
+        else if ((i + row) % 2 == 0) tree(f, &BROADLEAF, spot, 0.5, pick, LEMON_GREEN);
     }
 }
 

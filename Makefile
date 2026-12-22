@@ -4,8 +4,8 @@ CPU = -march=native
 CFLAGS = -O3 $(CPU) -Wall -Wextra
 LIBS = -lm -pthread
 SCENES = $(wildcard src/scenes/*.c)
-PARTS = $(addprefix src/,camera.c carparts.c cars.c controls.c draw.c driving.c page.c parallel.c picture.c props.c recording.c scenery.c settings.c text.c vehicles.c weather.c) $(SCENES)
-HEADERS = $(addprefix src/,camera.h carparts.h cars.h scenes/scenes.h controls.h deck.h files.h draw.h driving.h page.h parallel.h picture.h props.h recording.h scenery.h settings.h text.h vehicles.h weather.h world.h glyphs.inc)
+PARTS = $(addprefix src/,camera.c carparts.c cars.c controls.c draw.c driving.c help.c page.c parallel.c picture.c props.c recording.c scenery.c settings.c text.c vehicles.c weather.c) $(SCENES)
+HEADERS = $(addprefix src/,camera.h carparts.h cars.h scenes/scenes.h controls.h deck.h files.h draw.h driving.h page.h parallel.h picture.h props.h recording.h scenery.h settings.h settings_list.h text.h vehicles.h weather.h world.h glyphs.inc)
 
 juniper: src/juniper.c $(PARTS) $(HEADERS)
 	$(CC) $(CFLAGS) -o $@ src/juniper.c $(PARTS) $(LIBS)
@@ -26,7 +26,8 @@ tests/recording_test: tests/recording_test.c $(addprefix src/,recording.c record
 	$(CC) $(CFLAGS) -o $@ tests/recording_test.c src/recording.c
 
 .PHONY: test glyphs clean install uninstall
-test: tests/traffic_test tests/text_test tests/camera_test tests/settings_test tests/recording_test
+test: juniper tests/traffic_test tests/text_test tests/camera_test tests/settings_test tests/recording_test
+	tools/check_readme.sh
 	./tests/text_test
 	./tests/recording_test
 	./tests/settings_test

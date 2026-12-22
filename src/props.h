@@ -28,19 +28,27 @@ static const Vec STEEL = {0.3, 0.32, 0.36}, CONCRETE = {0.2, 0.2, 0.21};
 enum { NEON_COUNT = 5 };
 extern const Vec NEON[NEON_COUNT];
 
-// Trees. `variety` in [0, 1) turns the tree and shifts the shade of `color`.
-typedef void (*TreeFn)(Frame *f, Pose pose, double scale, double variety, Vec color);
-void conifer(Frame *f, Pose pose, double scale, double variety, Vec color);
-void broadleaf(Frame *f, Pose pose, double scale, double variety, Vec color);
-void palm(Frame *f, Pose pose, double scale, double variety, Vec color);
-void shrub(Frame *f, Pose pose, double scale, double variety, Vec color);
+// A kind of tree: its outline turned around its axis. A trunk, if it has
+// one, and a crown.
+enum { MOST_TRUNK_RINGS = 3, MOST_CROWN_RINGS = 8 };
+typedef struct {
+    Ring trunk[MOST_TRUNK_RINGS];
+    int trunk_rings; // 0: no trunk shows
+    Ring crown[MOST_CROWN_RINGS];
+    int crown_rings;
+} Tree;
+extern const Tree CONIFER, BROADLEAF, PALM, SHRUB;
+
+// A tree of a `kind`, `scale` times as large. `variety` in [0, 1) turns it
+// and shifts the shade of `color`.
+void tree(Frame *f, const Tree *kind, Pose pose, double scale, double variety, Vec color);
 Vec shade(Vec color, double variety);
 
 // One kind of tree growing beside the road: `rows` rows starting `nearest`
 // meters out, a tree in each with chance `density`. `salt` keeps two
 // plantings on the same segment apart.
 typedef struct {
-    TreeFn tree;
+    const Tree *tree;
     Vec color;
     int rows;
     double density, nearest;

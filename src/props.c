@@ -33,34 +33,23 @@ Vec shade(Vec color, double variety) { return mul(color, 0.75 + 0.5 * variety); 
 
 // Conifer: four drooping tiers of branches, each wider than the top of
 // the tier below it, ending in a point.
-void conifer(Frame *f, Pose pose, double scale, double variety, Vec color) {
-    static const Ring TIERS[] = {{1.0, 2.2}, {2.6, 0.9}, {2.4, 1.8}, {4.0, 0.7}, {3.8, 1.4},
-                                 {5.4, 0.5}, {5.2, 1.0}, {7.5, 0.0}};
-    static const Ring TRUNK[] = {{0, 0.22}, {1.6, 0.16}};
-    lathe(f, pose, TRUNK, 2, scale, 0, BARK);
-    lathe(f, pose, TIERS, 8, scale, variety * TWO_PI, shade(color, variety));
-}
-
+const Tree CONIFER = {.trunk = {{0, 0.22}, {1.6, 0.16}}, .trunk_rings = 2,
+                      .crown = {{1.0, 2.2}, {2.6, 0.9}, {2.4, 1.8}, {4.0, 0.7}, {3.8, 1.4}, {5.4, 0.5},
+                                {5.2, 1.0}, {7.5, 0.0}},
+                      .crown_rings = 8};
 // Broadleaf tree: a bare trunk under a rounded crown.
-void broadleaf(Frame *f, Pose pose, double scale, double variety, Vec color) {
-    static const Ring CROWN[] = {{1.9, 0.0}, {2.3, 1.5}, {3.2, 2.3}, {4.3, 2.4},
-                                 {5.2, 1.7}, {5.8, 0.8}, {6.0, 0.0}};
-    static const Ring TRUNK[] = {{0, 0.3}, {1.0, 0.2}, {2.6, 0.16}};
-    lathe(f, pose, TRUNK, 3, scale, 0, BARK);
-    lathe(f, pose, CROWN, 7, scale, variety * TWO_PI, shade(color, variety));
-}
-
+const Tree BROADLEAF = {.trunk = {{0, 0.3}, {1.0, 0.2}, {2.6, 0.16}}, .trunk_rings = 3,
+                        .crown = {{1.9, 0.0}, {2.3, 1.5}, {3.2, 2.3}, {4.3, 2.4}, {5.2, 1.7}, {5.8, 0.8},
+                                  {6.0, 0.0}},
+                        .crown_rings = 7};
 // Palm: a tall bare trunk under a crown of drooping fronds.
-void palm(Frame *f, Pose pose, double scale, double variety, Vec color) {
-    static const Ring FRONDS[] = {{6.6, 0.0}, {6.8, 2.9}, {7.8, 2.6}, {8.7, 1.5}, {9.0, 0.0}};
-    static const Ring TRUNK[] = {{0, 0.26}, {8.3, 0.16}};
-    lathe(f, pose, TRUNK, 2, scale, 0, BARK);
-    lathe(f, pose, FRONDS, 5, scale, variety * TWO_PI, shade(color, variety));
-}
+const Tree PALM = {.trunk = {{0, 0.26}, {8.3, 0.16}}, .trunk_rings = 2,
+                   .crown = {{6.6, 0.0}, {6.8, 2.9}, {7.8, 2.6}, {8.7, 1.5}, {9.0, 0.0}}, .crown_rings = 5};
+const Tree SHRUB = {.crown = {{0, 0.9}, {0.5, 1.2}, {1.1, 0.9}, {1.4, 0.0}}, .crown_rings = 4};
 
-void shrub(Frame *f, Pose pose, double scale, double variety, Vec color) {
-    static const Ring DOME[] = {{0, 0.9}, {0.5, 1.2}, {1.1, 0.9}, {1.4, 0.0}};
-    lathe(f, pose, DOME, 4, scale, variety * TWO_PI, shade(color, variety));
+void tree(Frame *f, const Tree *kind, Pose pose, double scale, double variety, Vec color) {
+    if (kind->trunk_rings) lathe(f, pose, kind->trunk, kind->trunk_rings, scale, 0, BARK);
+    lathe(f, pose, kind->crown, kind->crown_rings, scale, variety * TWO_PI, shade(color, variety));
 }
 
 void plant(Frame *f, World *w, int i, int side, const Planting *p) {
@@ -68,7 +57,7 @@ void plant(Frame *f, World *w, int i, int side, const Planting *p) {
         int key = p->salt + 4 * row;
         if (rnd(w, i, side, key) > p->density) continue;
         double away = p->nearest + 26 * row + 24 * rnd(w, i, side, key + 1);
-        p->tree(f, beside(w, i, side, away), 0.7 + 0.8 * rnd(w, i, side, key + 2),
+        tree(f, p->tree, beside(w, i, side, away), 0.7 + 0.8 * rnd(w, i, side, key + 2),
                 rnd(w, i, side, key + 3), p->color);
     }
 }

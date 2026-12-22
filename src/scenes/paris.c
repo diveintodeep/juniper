@@ -14,13 +14,13 @@ static void paris_roadside(Frame *f, World *w, int i, int side, Biome kind) {
         .roof_height = 3.2, .roof_inset = 0.3, .lit = 0.35};
     if (i % 6 == 3) street_lamp(f, beside(w, i, side, 6.8), side);
     if (side > 0) { // a lawn with clipped hedges, open toward the tower
-        plant(f, w, i, side, &(Planting){shrub, PLANE_GREEN, 2, 0.3, 9, 0});
+        plant(f, w, i, side, &(Planting){&SHRUB, PLANE_GREEN, 2, 0.3, 9, 0});
     } else if (kind == TOWN) {
         if (i % 5 == 0) building(f, w, beside(w, i, side, 15.5), i, side, &HAUSSMANN);
         if (i % 4 == 1) // a row of plane trees along the pavement
-            broadleaf(f, beside(w, i, side, 8.3), 0.95, rnd(w, i, side, 3), PLANE_GREEN);
+            tree(f, &BROADLEAF, beside(w, i, side, 8.3), 0.95, rnd(w, i, side, 3), PLANE_GREEN);
     } else { // park
-        plant(f, w, i, side, &(Planting){broadleaf, PLANE_GREEN, 2, 0.55, 8.5, 0});
+        plant(f, w, i, side, &(Planting){&BROADLEAF, PLANE_GREEN, 2, 0.55, 8.5, 0});
     }
 }
 

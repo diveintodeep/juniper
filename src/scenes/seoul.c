@@ -37,7 +37,7 @@ static void seoul_roadside(Frame *f, World *w, int i, int side, Biome kind) {
     const double drop = w->scene->drop.depth;
     if (i % 8 == 0) street_lamp(f, beside(w, i, side, 6.8), side);
     if (!falls_away(w, i, side)) {
-        plant(f, w, i, side, &(Planting){broadleaf, LEAF, 1, 0.2, 9, 0});
+        plant(f, w, i, side, &(Planting){&BROADLEAF, LEAF, 1, 0.2, 9, 0});
         for (int row = 0; row < 2; row++)
             if (i % 12 == 6 * row)
                 building(f, w, beside(w, i, side, 28 + 28 * row), i + row, side, &APARTMENT);

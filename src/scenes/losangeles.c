@@ -13,13 +13,13 @@ static void los_angeles_roadside(Frame *f, World *w, int i, int side, Biome kind
         .wall = {0.10, 0.10, 0.12}, .window = {1.0, 0.8, 0.45}, .half_width = 5.5,
         .half_depth = 5.75, .min_height = 8, .extra_height = 32, .lit = 0.4};
     if (i % 3 == 1)
-        palm(f, beside(w, i, side, 8.6), 0.9 + 0.3 * rnd(w, i, side, 3), rnd(w, i, side, 4), PALM_GREEN);
+        tree(f, &PALM, beside(w, i, side, 8.6), 0.9 + 0.3 * rnd(w, i, side, 3), rnd(w, i, side, 4), PALM_GREEN);
     if (kind == WILD) { // chaparral on the hills
-        plant(f, w, i, side, &(Planting){shrub, LEAF, 2, 0.5, 10, 0});
-        plant(f, w, i, side, &(Planting){broadleaf, LEAF, 1, 0.1, 12, 10});
+        plant(f, w, i, side, &(Planting){&SHRUB, LEAF, 2, 0.5, 10, 0});
+        plant(f, w, i, side, &(Planting){&BROADLEAF, LEAF, 1, 0.1, 12, 10});
     } else if (kind == OPEN) {
-        plant(f, w, i, side, &(Planting){palm, PALM_GREEN, 2, 0.2, 12, 0});
-        plant(f, w, i, side, &(Planting){shrub, LEAF, 1, 0.17, 10, 10});
+        plant(f, w, i, side, &(Planting){&PALM, PALM_GREEN, 2, 0.2, 12, 0});
+        plant(f, w, i, side, &(Planting){&SHRUB, LEAF, 1, 0.17, 10, 10});
     } else {
         if (i % 5 == 0) building(f, w, beside(w, i, side, 17 + 7 * rnd(w, i, side, 6)), i, side, &BLOCK);
         if (i % 8 == 0) street_lamp(f, beside(w, i, side, 6.8), side);

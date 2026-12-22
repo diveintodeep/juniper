@@ -24,8 +24,8 @@ static void queenstown_roadside(Frame *f, World *w, int i, int side, Biome kind)
         return;
     }
     if (kind == WILD) { // native bush
-        plant(f, w, i, side, &(Planting){broadleaf, BUSH_GREEN, 2, 0.5, 9, 0});
-        plant(f, w, i, side, &(Planting){shrub, BUSH_GREEN, 2, 0.45, 8, 10});
+        plant(f, w, i, side, &(Planting){&BROADLEAF, BUSH_GREEN, 2, 0.5, 9, 0});
+        plant(f, w, i, side, &(Planting){&SHRUB, BUSH_GREEN, 2, 0.45, 8, 10});
     } else if (kind == OPEN) { // sheep pasture behind a fence
         if (i % 2 == 0)
             box(f, beside(w, i, side, 7.6), (Vec){-0.07, 0, -0.07}, (Vec){0.07, 1.1, 0.07},
@@ -37,7 +37,7 @@ static void queenstown_roadside(Frame *f, World *w, int i, int side, Biome kind)
             spot = turned(spot, TWO_PI * rnd(w, i, side, 40 + k));
             sheep(f, spot);
         }
-        plant(f, w, i, side, &(Planting){broadleaf, BUSH_GREEN, 1, 0.03, 14, 0});
+        plant(f, w, i, side, &(Planting){&BROADLEAF, BUSH_GREEN, 1, 0.03, 14, 0});
     } else if (i % 7 == 0) {
         building(f, w, beside(w, i, side, 20 + 8 * rnd(w, i, side, 6)), i, side, &FARMHOUSE);
     }

@@ -41,7 +41,7 @@ static void las_vegas_roadside(Frame *f, World *w, int i, int side, Biome kind) 
     if (kind == TOWN && !falls_away(w, i, side)) {
         if (i % 6 == 0) building(f, w, beside(w, i, side, 19 + 5 * rnd(w, i, side, 6)), i, side, &HOTEL);
         if (i % 6 == 3) sign_board(f, w, i, side);
-        if (i % 3 == 1) palm(f, beside(w, i, side, 8.4), 0.8, rnd(w, i, side, 3), PALM_GREEN);
+        if (i % 3 == 1) tree(f, &PALM, beside(w, i, side, 8.4), 0.8, rnd(w, i, side, 3), PALM_GREEN);
         if (i % 8 == 0) street_lamp(f, beside(w, i, side, 6.8), side);
         return;
     }
@@ -50,7 +50,7 @@ static void las_vegas_roadside(Frame *f, World *w, int i, int side, Biome kind) 
             cactus(f, beside(w, i, side, 9 + 30 * rnd(w, i, side, 31)), 0.7 + 0.7 * rnd(w, i, side, 32));
         if (rnd(w, i, side, 33) < 0.025)
             butte(f, beside(w, i, side, 45 + 70 * rnd(w, i, side, 34)), 0.6 + 0.8 * rnd(w, i, side, 35));
-        plant(f, w, i, side, &(Planting){shrub, (Vec){0.2, 0.22, 0.14}, 1, 0.2, 9, 0});
+        plant(f, w, i, side, &(Planting){&SHRUB, (Vec){0.2, 0.22, 0.14}, 1, 0.2, 9, 0});
         return;
     }
     deck_edge(f, w, i, side);

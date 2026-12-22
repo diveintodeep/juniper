@@ -46,21 +46,21 @@ static void tokyo_roadside(Frame *f, World *w, int i, int side, Biome kind) {
         .wall = {0.11, 0.11, 0.14}, .window = {1.0, 0.85, 0.6}, .half_width = 5.5, .half_depth = 6,
         .min_height = 18, .extra_height = 45, .lit = 0.5, .neon = 1};
     if (kind == WILD) { // a park: cherry blossom among cedars
-        plant(f, w, i, side, &(Planting){broadleaf, CHERRY, 2, 0.4, 9, 0});
-        plant(f, w, i, side, &(Planting){conifer, PINE, 2, 0.3, 10, 10});
+        plant(f, w, i, side, &(Planting){&BROADLEAF, CHERRY, 2, 0.4, 9, 0});
+        plant(f, w, i, side, &(Planting){&CONIFER, PINE, 2, 0.3, 10, 10});
         if (i % 150 == 0 && side < 0) torii(f, w, segment(w, i));
         return;
     }
     if (i % 8 == 0) street_lamp(f, beside(w, i, side, 6.8), side);
     if (side > 0) { // low roofs, so that the tower shows over them
         if (i % 6 == 0) building(f, w, beside(w, i, side, 19 + 5 * rnd(w, i, side, 6)), i, side, &LOW_HOUSE);
-        plant(f, w, i, side, &(Planting){broadleaf, CHERRY, 1, 0.12, 30, 0});
+        plant(f, w, i, side, &(Planting){&BROADLEAF, CHERRY, 1, 0.12, 30, 0});
         return;
     }
     viaduct(f, w, i, side);
     if (kind == OPEN) { // houses
         if (i % 5 == 0) building(f, w, beside(w, i, side, 19 + 5 * rnd(w, i, side, 6)), i, side, &HOUSE);
-        plant(f, w, i, side, &(Planting){broadleaf, CHERRY, 1, 0.06, 30, 0});
+        plant(f, w, i, side, &(Planting){&BROADLEAF, CHERRY, 1, 0.06, 30, 0});
     } else {
         if (i % 5 == 0) building(f, w, beside(w, i, side, 19 + 4 * rnd(w, i, side, 6)), i, side, &TOWER);
         if (i % 5 == 2) sign_board(f, w, i, side);

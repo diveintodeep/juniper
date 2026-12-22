@@ -2,6 +2,7 @@
 
 #include "files.h"
 #include "settings.h"
+#include "settings_list.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -18,19 +19,6 @@
 #include "weather.h"
 
 // --- What can be set --------------------------------------------------------
-
-// One setting: "--name" on the command line, "name" in the settings file.
-// set() takes the value as text and returns whether it is one.
-typedef struct {
-    const char *name;
-    const char *value; // what the help calls its value; NULL: a switch, on or off
-    const char *needs; // what its value is, for when it is not
-    int kept;          // whether the settings file may hold it: not what differs from run to run
-    int (*set)(const char *value, Options *o, Controls *c);
-    const char *(*standard)(void);   // the value built in, as text
-    const char *(*choice)(int i);    // the names its value may be, then NULL; or no such names
-    const char *about, *otherwise;   // for the help: what it is for, and what happens without it
-} Setting;
 
 static const char *YES = "yes", *NO = "no";
 
@@ -184,7 +172,7 @@ static const char *usual_save_folder(void) { return USUAL_SAVE_FOLDER; }
 static const char *scene_choice(int i) { return i < SCENE_COUNT ? SCENES[i]->key : NULL; }
 static const char *weather_choice(int i) { return i < WEATHER_COUNT ? WEATHERS[i].key : NULL; }
 
-static const Setting SETTINGS[] = {
+const Setting SETTINGS[] = {
     {"scene", "NAME", "the name of a scene, several with commas between, or \"random\"", 1, set_scene,
      first_scene, scene_choice,
      "place to drive through; several with commas between, as in seoul,paris,neon: go round those, a "
@@ -240,7 +228,7 @@ static const Setting SETTINGS[] = {
     {"timing", NULL, NULL, 0, set_timing, NULL, NULL, "report at the end how long a frame took to work out",
      NULL},
 };
-enum { SETTING_COUNT = sizeof(SETTINGS) / sizeof(SETTINGS[0]) };
+const int SETTING_COUNT = sizeof(SETTINGS) / sizeof(SETTINGS[0]);
 _Static_assert(MOST_CHOICES == 32, "the most that weather-odds says it takes");
 _Static_assert(WEATHER_SECONDS == 150, "how often weather says it changes");
 
@@ -249,16 +237,6 @@ static const Setting *find_setting(const char *name) {
         if (!strcmp(SETTINGS[i].name, name)) return &SETTINGS[i];
     return NULL;
 }
-
-// A number that each of a list of things has, too many to be options: only
-// the settings file holds them, as "name.member = number".
-typedef struct {
-    const char *name, *about, *needs;
-    int (*count)(void);
-    const char *(*member)(int i);
-    double (*get)(int i);
-    int (*set)(int i, double value); // returns whether `value` is one
-} Table;
 
 static int vehicle_count(void) { return VEHICLES; }
 static const char *vehicle_key(int i) { return VEHICLE[i].key; }
@@ -282,7 +260,7 @@ static int set_fireworks(int i, double value) {
     return is_level(value);
 }
 
-static const Table TABLES[] = {
+const Table TABLES[] = {
     {"share", "how much of traffic is this kind of vehicle, as a part of all the shares",
      "a number, 0 or above", vehicle_count, vehicle_key, get_share, set_share},
     {"stars", "how bright the stars are over this scene: 0, for none, to 10",
@@ -290,16 +268,14 @@ static const Table TABLES[] = {
     {"fireworks", "how often fireworks go off over this scene: 0, for never, to 10",
      "a whole number from 0 to 10", scene_count, scene_key, get_fireworks, set_fireworks},
 };
-enum { TABLE_COUNT = sizeof(TABLES) / sizeof(TABLES[0]) };
+const int TABLE_COUNT = sizeof(TABLES) / sizeof(TABLES[0]);
 _Static_assert(LEVEL_MOST == 10, "the most that stars and fireworks say they take");
 
 // --- The settings file ------------------------------------------------------
 
-enum { LINE_ROOM = 512, HELP_COLUMNS = 78 };
+enum { LINE_ROOM = 512 };
 
-// Where the settings file is unless --config says: in the user's
-// configuration folder. Returns whether there is such a folder.
-static int usual_path(char *path) {
+int usual_path(char *path) {
     const char *folder = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
     if (folder && *folder) return snprintf(path, PATH_ROOM, "%s/juniper/juniper.conf", folder) < PATH_ROOM;
     if (home && *home) return snprintf(path, PATH_ROOM, "%s/.config/juniper/juniper.conf", home) < PATH_ROOM;
@@ -391,78 +367,6 @@ static int read_file(const char *path, const char *program, Options *o, Controls
 }
 
 // --- The command line -------------------------------------------------------
-
-// One entry of the help: what it is about in a column of its own, and
-// `text` beside it, broken between words into lines of HELP_COLUMNS.
-static void help_entry(FILE *out, const char *label, const char *text) {
-    enum { LEFT = 17 };
-    int column = fprintf(out, "  %-*s", LEFT - 3, label);
-    if (column >= LEFT) column += fprintf(out, " "); // a long one still stands apart from its text
-    while (*text) {
-        int word = (int)strcspn(text, " ");
-        if (column + 1 + word > HELP_COLUMNS) column = fprintf(out, "\n%*s", LEFT - 1, "") - 1;
-        column += fprintf(out, " %.*s", word, text);
-        text += word + strspn(text + word, " ");
-    }
-    fprintf(out, "\n");
-}
-
-// The help's entry of a setting: what it is for, the names its value may
-// be, and what holds without it.
-static void help_setting(FILE *out, const Setting *s) {
-    char label[40], text[1200];
-    snprintf(label, sizeof label, "--%s%s%s", s->name, s->value ? " " : "", s->value ? s->value : "");
-    int used = snprintf(text, sizeof text, "%s", s->about);
-    const char *otherwise = s->otherwise ? s->otherwise : s->value && s->standard ? s->standard() : NULL;
-    if (otherwise) used += snprintf(text + used, sizeof text - (size_t)used, " (default: %s)", otherwise);
-    for (int i = 0; s->choice && s->choice(i); i++)
-        used += snprintf(text + used, sizeof text - (size_t)used, "%s %s", i ? "" : ":", s->choice(i));
-    help_entry(out, label, text);
-}
-
-static void print_help(FILE *out, const char *program) {
-    char path[PATH_ROOM];
-    if (!usual_path(path)) strcpy(path, "~/.config/juniper/juniper.conf");
-    fprintf(out,
-            "Usage: %s [options]\n"
-            "\n"
-            "A Model Y \"Juniper\" drives itself down an endless, randomly generated\n"
-            "road at night, drawn in the terminal as colored text. Needs a terminal\n"
-            "with 24-bit color.\n"
-            "\n"
-            "Options:\n",
-            program);
-    for (int i = 0; i < SETTING_COUNT; i++) help_setting(out, &SETTINGS[i]);
-    help_entry(out, "--config FILE", "read the settings from FILE, which must be there");
-    help_entry(out, "-h, --help", "show this help");
-    fprintf(out,
-            "\n"
-            "Settings file:\n"
-            "  What the command line does not say is taken from the settings file,\n"
-            "  and what that does not say is as built in. The file is\n"
-            "    %s\n"
-            "  and is written there, with every line switched off by a \"#\", when\n"
-            "  it is missing. A line is \"name = value\":\n"
-            "    scene = seoul          an option above, without its \"--\"\n"
-            "    tour = yes             an option that takes no value: yes or no\n"
-            "  It may hold\n   ",
-            path);
-    for (int i = 0; i < SETTING_COUNT; i++)
-        if (SETTINGS[i].kept) fprintf(out, " %s", SETTINGS[i].name);
-    fprintf(out, ",\n  and what has no option:\n");
-    for (int i = 0; i < TABLE_COUNT; i++) {
-        fprintf(out, "    %s.NAME = N\n      %s.\n", TABLES[i].name, TABLES[i].about);
-        int column = fprintf(out, "      NAME:");
-        for (int k = 0; k < TABLES[i].count(); k++) {
-            const char *member = TABLES[i].member(k);
-            if (column + 1 + (int)strlen(member) > HELP_COLUMNS) column = fprintf(out, "\n           ") - 1;
-            column += fprintf(out, " %s", member);
-        }
-        fprintf(out, "\n");
-    }
-    fprintf(out, "\nKeys and mouse:\n");
-    for (int i = 0; i < key_count(); i++) help_entry(out, key_name(i), key_about(i));
-}
 
 static const char *CONFIG = "--config";
 

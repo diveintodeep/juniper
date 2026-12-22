@@ -57,8 +57,8 @@ static void sydney_roadside(Frame *f, World *w, int i, int side, Biome kind) {
         boats(f, w, i, side, 0.5);
     } else if (kind == OPEN) {
         if (i % 4 == 0) building(f, w, beside(w, i, side, 16 + 4 * rnd(w, i, side, 6)), i, side, &TERRACE);
-        plant(f, w, i, side, &(Planting){broadleaf, GUM_GREEN, 1, 0.15, 28, 0});
-        plant(f, w, i, side, &(Planting){shrub, GUM_GREEN, 1, 0.3, 8.5, 20});
+        plant(f, w, i, side, &(Planting){&BROADLEAF, GUM_GREEN, 1, 0.15, 28, 0});
+        plant(f, w, i, side, &(Planting){&SHRUB, GUM_GREEN, 1, 0.3, 8.5, 20});
     } else if (i % 5 == 0) {
         building(f, w, beside(w, i, side, 17 + 5 * rnd(w, i, side, 6)), i, side, &GLASS_TOWER);
     }
