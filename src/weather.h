@@ -23,6 +23,10 @@ typedef struct {
 // snow; and where it never rains, clear.
 const Weather *weather_in(const Scene *scene, int asked);
 
+// How bright lightning lights the sky of the world now: 0, most of the
+// time, to 1.
+double lightning(const World *w);
+
 // The air `dt` seconds later, after the camera has `moved` this far through it.
 Air blown(Air air, Vec moved, double dt);
 

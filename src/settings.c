@@ -65,11 +65,19 @@ static int find_weather(const char *key) {
 
 static const char *RANDOM = "random"; // in place of a scene or a weather: go round them all
 
+// One scene, several with commas between to go round, or all of them.
 static int set_scene(const char *value, Options *o, Controls *c) {
-    (void)o;
-    c->shuffle = !strcmp(value, RANDOM);
-    c->scene = c->shuffle ? 0 : find_scene(value); // random: picked once there is a seed
-    return c->scene >= 0;
+    o->stops = 0;
+    int all = !strcmp(value, RANDOM);
+    for (int i = 0; all && i < SCENE_COUNT; i++) o->route[o->stops++] = i;
+    for (const char *name = value; !all && name; name = strchr(name, ',') ? strchr(name, ',') + 1 : NULL) {
+        char key[32];
+        snprintf(key, sizeof key, "%.*s", (int)strcspn(name, ","), name);
+        if (o->stops == MOST_CHOICES || (o->route[o->stops++] = find_scene(key)) < 0) return 0;
+    }
+    c->shuffle = o->stops > 1;
+    c->scene = o->route[0]; // of several, one is picked once there is a seed
+    return 1;
 }
 static int set_scene_seconds(const char *value, Options *o, Controls *c) {
     (void)c;
@@ -177,11 +185,13 @@ static const char *scene_choice(int i) { return i < SCENE_COUNT ? SCENES[i]->key
 static const char *weather_choice(int i) { return i < WEATHER_COUNT ? WEATHERS[i].key : NULL; }
 
 static const Setting SETTINGS[] = {
-    {"scene", "NAME", "the name of a scene, or \"random\"", 1, set_scene, first_scene, scene_choice,
-     "place to drive through, or \"random\": go round all of them, a while in each, in an order set by --seed",
+    {"scene", "NAME", "the name of a scene, several with commas between, or \"random\"", 1, set_scene,
+     first_scene, scene_choice,
+     "place to drive through; several with commas between, as in seoul,paris,neon: go round those, a "
+     "while in each, in an order set by --seed; or \"random\": go round all of them",
      NULL},
     {"scene-seconds", "N", "a number above 0", 1, set_scene_seconds, usual_scene_seconds, NULL,
-     "with --scene random, how long to stay in a place", NULL},
+     "going round several scenes, how long to stay in a place", NULL},
     {"weather", "NAME", "the name of a weather, or \"random\"", 1, set_weather, first_weather, weather_choice,
      "weather to drive in, or \"random\": it changes every 150 seconds", NULL},
     {"weather-odds", "C:R:S", "three whole numbers like 2:1:1, not all 0 and at most 32 together", 1,

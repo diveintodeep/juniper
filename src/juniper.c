@@ -59,19 +59,29 @@ static double now_seconds(void) {
     return ts.tv_sec + ts.tv_nsec * 1e-9;
 }
 
-// One of a deck's choices, dealt again every `seconds`.
+// What the cards of a deck stand for, and one of them dealt again every
+// `seconds`.
 typedef struct {
     Deck deck;
+    int cards[MOST_CHOICES]; // what each card stands for: a scene, or a weather
+    int card;                // dealt last; -1 before the first
     double seconds;
     double since; // seconds since the last was dealt
 } Shuffle;
 
-// Returns whether another was dealt.
-static int reshuffle(const World *w, Shuffle *s, double dt, int *current) {
+// Deal the next card. Returns what it stands for.
+static int pick(const World *w, Shuffle *s) {
+    s->card = deal(w, &s->deck, s->card);
+    s->since = 0;
+    return s->cards[s->card];
+}
+
+// Deal the next card into `choice` once the last has had its time. Returns
+// whether it did.
+static int reshuffle(const World *w, Shuffle *s, double dt, int *choice) {
     s->since += dt;
     if (s->since < s->seconds) return 0;
-    *current = deal(w, &s->deck, *current);
-    s->since = 0;
+    *choice = pick(w, s);
     return 1;
 }
 
@@ -83,10 +93,9 @@ typedef struct {
     TrafficCar cars[TRAFFIC];
     double follow_heading;          // the way a camera behind the car faces; trails the car's heading
     double camera_lag;              //   by this many seconds: Options.camera_lag
-    Shuffle scenes, weathers;       // random changes of scene and of weather
-    int forecast[MOST_CHOICES];     // the deck random weather is dealt from: a card for each time in
-                                    // Options.weather_odds that a weather comes up
-    int card;                       // of `forecast`, dealt last
+    Shuffle scenes;                 // changes of scene: a card for each scene of Options.route
+    Shuffle weathers;               // changes of weather: a card for each time in Options.weather_odds
+                                    // that a weather comes up
     Tour tour;
     int filming;                    // the tour was on in the frame before
     Vec eye_before;                 // where the camera was a frame ago
@@ -104,10 +113,11 @@ static Journey start_journey(const Options *o, int scene) {
     j.follow_heading = j.ego.pose.heading;
     j.camera_lag = o->camera_lag;
     j.world.landmark_azimuth = j.ego.pose.heading + LANDMARK_SIDE;
-    j.scenes = (Shuffle){{.count = SCENE_COUNT, .salt = SALT_SCENES}, .seconds = o->scene_seconds};
-    j.weathers = (Shuffle){{.salt = SALT_WEATHERS}, .seconds = WEATHER_SECONDS};
+    j.scenes = (Shuffle){{.salt = SALT_SCENES}, .card = -1, .seconds = o->scene_seconds};
+    for (int k = 0; k < o->stops; k++) j.scenes.cards[j.scenes.deck.count++] = o->route[k];
+    j.weathers = (Shuffle){{.salt = SALT_WEATHERS}, .card = -1, .seconds = WEATHER_SECONDS};
     for (int weather = 0; weather < WEATHER_COUNT; weather++)
-        for (int k = 0; k < o->weather_odds[weather]; k++) j.forecast[j.weathers.deck.count++] = weather;
+        for (int k = 0; k < o->weather_odds[weather]; k++) j.weathers.cards[j.weathers.deck.count++] = weather;
     start_traffic(&j.world, j.cars, &j.ego);
     return j;
 }
@@ -133,11 +143,11 @@ static void advance(Journey *j, Controls *c, Vec eye, double dt) {
     j->filming = c->tour;
     c->cut = 0;
     j->world.time += dt;
+    j->world.flash = lightning(&j->world);
     j->air = blown(j->air, sub(eye, j->eye_before), dt);
     j->eye_before = eye;
     if (c->shuffle) reshuffle(&j->world, &j->scenes, dt, &c->scene);
-    if (c->changeable && reshuffle(&j->world, &j->weathers, dt, &j->card))
-        c->weather = j->forecast[j->card];
+    if (c->changeable) reshuffle(&j->world, &j->weathers, dt, &c->weather);
     j->world.landmark_azimuth += (j->ego.pose.heading + LANDMARK_SIDE - j->world.landmark_azimuth) *
                                  fmin(1, LANDMARK_FOLLOW_RATE * dt);
 }
@@ -323,11 +333,8 @@ int main(int argc, char **argv) {
     if (options.record && !recording) return 1;
 
     Journey journey = start_journey(&options, controls.scene);
-    if (controls.shuffle) controls.scene = deal(&journey.world, &journey.scenes.deck, -1);
-    if (controls.changeable) {
-        journey.card = deal(&journey.world, &journey.weathers.deck, -1);
-        controls.weather = journey.forecast[journey.card];
-    }
+    if (controls.shuffle) controls.scene = pick(&journey.world, &journey.scenes);
+    if (controls.changeable) controls.weather = pick(&journey.world, &journey.weathers);
     Frame frame = {0};
     Page page = {0};
     Timing spent = {0};

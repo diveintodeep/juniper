@@ -145,6 +145,26 @@ int main(void) {
     expect(run(&o, &c, short_of, 1) == 1, "an option without its value");
     expect(run(&o, &c, unknown, 2) == 1, "an option with a value it does not take");
 
+    // Several scenes to go round.
+    write_file("");
+    const char *some[] = {"--scene", "seoul,paris,neon"};
+    expect(run(&o, &c, some, 2) == -1 && c.shuffle && o.stops == 3 && o.route[0] == find_scene("seoul") &&
+               o.route[1] == find_scene("paris") && o.route[2] == find_scene("neon"),
+           "several scenes on the command line are gone round, and no others");
+    const char *one[] = {"--scene", "paris"};
+    expect(run(&o, &c, one, 2) == -1 && !c.shuffle && o.stops == 1 && c.scene == find_scene("paris"),
+           "one scene is stayed in");
+    const char *every[] = {"--scene", "random"};
+    expect(run(&o, &c, every, 2) == -1 && c.shuffle && o.stops == SCENE_COUNT, "random goes round every scene");
+    const char *bad_lists[] = {"seoul,atlantis", "seoul,", ",seoul", "seoul,,paris"};
+    for (int i = 0; i < 4; i++) {
+        const char *bad[] = {"--scene", bad_lists[i]};
+        expect(run(&o, &c, bad, 2) == 1, bad_lists[i]);
+    }
+    write_file("scene = tokyo,rome\n");
+    expect(run(&o, &c, NULL, 0) == -1 && c.shuffle && o.stops == 2 && o.route[1] == find_scene("rome"),
+           "the file names several scenes");
+
     remove(path);
     snprintf(line, sizeof(line), "%s/juniper", folder);
     rmdir(line);

@@ -147,5 +147,9 @@ Vec sky(const World *w, Vec dir) {
                fabs(up - v - 0.5) <= half;
     Vec color = star ? add(dusk, mul((Vec){0.6, 0.6, 0.7}, bright)) : dusk;
     if (s->fireworks > 0) color = fireworks(&view, color);
+    // Lightning lights the whole sky from behind the clouds, which let a
+    // share of it through; hills and skyline stand dark before it.
+    static const Vec BOLT = {5.5, 6.0, 8.0};
+    if (w->flash > 0) color = add(color, mul(BOLT, w->flash));
     return s->heavens ? s->heavens(&view, color) : color;
 }

@@ -8,11 +8,27 @@
 const Weather WEATHERS[] = {
     [CLEAR] = {"clear", "Clear", 90, {0.012, 0.010, 0.018}, 0, {0}, 0, 1},
     [RAIN] = {"rain", "Rain", 60, {0.018, 0.02, 0.028}, 0.75,
-     {1100, 9.0, 0, 0.045, 0.02, {0.55, 0.65, 0.8}, 0.9}, 1, 1.7},
+     {1100, 9.0, 0, 0.045, 0.02, {0.55, 0.65, 0.8}, 0.9}, 1, 1.7, 0.3},
     [SNOW] = {"snow", "Snow", 50, {0.045, 0.045, 0.055}, 0.85,
      {900, 1.6, 0.5, 0.03, 0.05, {0.9, 0.92, 1.0}, 1.3}, 0, 1.4},
 };
 const int WEATHER_COUNT = sizeof(WEATHERS) / sizeof(WEATHERS[0]);
+
+// Lightning: time goes by in stretches of a few seconds, and in some of
+// them, at a moment of its own, a bolt lights the sky: a flash, and a
+// weaker one right after it, each gone in a blink.
+static const double BOLT_SECONDS = 6, BOLT_LIFE = 0.8, BOLT_AGAIN = 0.22; // a stretch; s a bolt lasts; s to its second flash
+static const double BOLT_FADE = 9, BOLT_SECOND = 0.7; // per s; of the first flash
+
+double lightning(const World *w) {
+    int stretch = (int)(w->time / BOLT_SECONDS);
+    if (hash(w, stretch, SALT_LIGHTNING) >= w->weather->lightning) return 0;
+    double strikes = (stretch + hash(w, stretch, SALT_LIGHTNING_WHEN) * (1 - BOLT_LIFE / BOLT_SECONDS)) * BOLT_SECONDS;
+    double age = w->time - strikes;
+    if (age < 0 || age > BOLT_LIFE) return 0;
+    double again = age < BOLT_AGAIN ? 0 : BOLT_SECOND * exp(-(age - BOLT_AGAIN) * BOLT_FADE);
+    return fmax(exp(-age * BOLT_FADE), again);
+}
 
 const Weather *weather_in(const Scene *scene, int asked) {
     if (asked == SNOW && scene->no_snow) asked = RAIN; // too warm for snow

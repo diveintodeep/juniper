@@ -95,6 +95,7 @@ typedef struct {
     Drops falling;
     double wet;        // 0 to 1: how much the road shines and how much the wheels throw up
     double glare;      // how wide the air spreads the halo of a lamp, clear air being 1; 0: no halos
+    double lightning;  // 0 to 1: how likely lightning is in any few seconds
 } Weather;
 
 struct World {
@@ -105,6 +106,7 @@ struct World {
     Pose ring[RING]; // centerline pose at the start of each generated segment
     int generated;
     double time;             // seconds the journey has lasted
+    double flash;            // 0 to 1: how bright lightning lights the sky now
     double landmark_azimuth; // where the place's landmark stands on the horizon
 };
 
@@ -129,6 +131,7 @@ enum {
     SALT_SPAWN_LANE = 100, SALT_SPAWN_COLOR = 102, SALT_SPAWN_KIND = 103,
     // `i` is a stretch of time. Each takes a salt for every traffic car.
     SALT_MOOD = 200, SALT_WHIM = 300, SALT_WHIM_SIDE = 400,
+    SALT_LIGHTNING = 500, SALT_LIGHTNING_WHEN = 501,
     // `i` is a place in a line of oncoming traffic. Each takes a salt for
     // every lane.
     SALT_ONCOMING_PLACE = 300, SALT_ONCOMING_KIND = 310, SALT_ONCOMING_COLOR = 320,

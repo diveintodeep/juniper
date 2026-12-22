@@ -90,7 +90,7 @@ most:
 
 | Option | What it does |
 |---|---|
-| `--scene NAME` | the place to drive through, or `random` to go round all of them |
+| `--scene NAME` | the place to drive through; several with commas between, as in `seoul,paris,neon`, to go round those; or `random` to go round all of them |
 | `--weather NAME` | `clear`, `rain` or `snow`, or `random` |
 | `--tour` | the camera films the drive by itself |
 | `--autonomy` | shows what the car sees and plans |

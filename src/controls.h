@@ -5,8 +5,9 @@
 #define JUNIPER_CONTROLS_H
 
 #include "camera.h"
+#include "deck.h"
 
-// With "--scene random" the drive moves on to another place this often
+// With several scenes to go round the drive moves on to another place this often
 // unless told otherwise, and with "--weather random" to other weather.
 static const double SHUFFLE_SECONDS = 90;
 enum { WEATHER_SECONDS = 150 };
@@ -30,7 +31,7 @@ typedef struct {
     double cruise;
     int paint; // index into PAINTS
     int scene; // index into SCENES
-    int shuffle; // move on to another scene, picked at random, every Options.scene_seconds
+    int shuffle; // move on to another scene of Options.route, picked at random, every Options.scene_seconds
     int weather; // index into WEATHERS
     int changeable; // the weather changes, at random, every WEATHER_SECONDS
     int tour;  // the camera moves by itself
@@ -52,7 +53,9 @@ typedef struct {
     int hide_title; // the place's name is not written over the picture
     int weather_odds[3]; // with random weather, how often it is clear, rains and snows: cards of a deck
     int timing; // report at the end how long a frame took
-    double scene_seconds; // with a random scene, how long to stay in one
+    int route[MOST_CHOICES]; // the scenes to go round, as indexes into SCENES: cards of a deck
+    int stops;               // how many of them
+    double scene_seconds; // going round scenes, how long to stay in one
     int fps; // frames a second
     const char *save_folder; // where pictures go, and a recording named without a folder
     const char *show; // the recording to show on the terminal instead of driving, or NULL
