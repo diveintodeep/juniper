@@ -68,7 +68,7 @@ static int cairo_horizon(const SkyView *v, double *ridge, Vec *lit) {
         double x = v->across - PYRAMID[k].at, half = 0.79 * PYRAMID[k].height;
         if (v->up > PYRAMID[k].height * (1 - fabs(x) / half)) continue;
         double course = (int)(v->up * 500) % 2 ? 1.0 : 0.85;
-        *lit = mul((Vec){1.1, 0.8, 0.4}, (x < 0.25 * half ? 1.0 : 0.4) * course);
+        *lit = mul((Vec){0.6, 0.44, 0.22}, (x < 0.25 * half ? 1.0 : 0.4) * course);
         return 1;
     }
     return 0;
