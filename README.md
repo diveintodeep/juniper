@@ -4,7 +4,7 @@ A Model Y "Juniper" drives itself down an endless, randomly generated road
 at night, drawn in the terminal as colored text. It can also run as a
 screensaver.
 
-![The car on tour, with the Strip of Las Vegas on the horizon](docs/tour.gif)
+![The car on tour, with the Strip of Las Vegas on the horizon and its searchlights sweeping the sky](docs/tour.gif)
 
 It needs a terminal with 24-bit color. It was built and run on Linux only.
 
