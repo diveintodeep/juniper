@@ -1,0 +1,348 @@
+// Text-mode night drive: a Model Y "Juniper" drives itself down an endless,
+// randomly generated road through one of several scenes.
+//
+// The world is built from triangles every frame and drawn with a small
+// z-buffer rasterizer; each terminal cell averages 2x2 samples and becomes
+// one colored character whose density is its brightness.
+//
+// The car is not on rails: see driving.h.
+//
+// Axes: x east, y up, z north. Heading 0 faces +z and grows to the right.
+// Units: meters, seconds, radians.
+//
+// Build: make
+// Run:   ./juniper --help
+
+#include <math.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <termios.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "camera.h"
+#include "controls.h"
+#include "settings.h"
+#include "deck.h"
+#include "draw.h"
+#include "driving.h"
+#include "picture.h"
+#include "scenery.h"
+#include "text.h"
+#include "vehicles.h"
+#include "weather.h"
+#include "world.h"
+
+// A place's landmark drifts to stay where it belongs, ahead of the car and
+// to its right, this share of the way per second.
+static const double LANDMARK_FOLLOW_RATE = 1.0;
+
+static const double CAMERA_BACK_OFF = 7.0; // m further away than the view says
+
+// The plan lies on the road ahead, which the car hides from the usual low
+// chase view, so the autonomy view looks from a little higher and further
+// back, but not so high that the sky leaves the picture.
+static const double AUTONOMY_RISE = 0.08, AUTONOMY_BACK_OFF = 5.0;
+
+// --- Title --------------------------------------------------------------------
+
+static const int TITLE_ROW = 3;
+static const int TITLE_COLUMNS = 180; // the title grows a size for every so many columns
+
+// How large to letter the place's name on a screen `columns` wide: a dot of
+// a letter is a cell, or half a cell if `compact`, and on a screen wide
+// enough for more than that, one size for every TITLE_COLUMNS columns.
+static int title_size(int columns, int compact) {
+    int least = compact ? 1 : 2, grown = columns / TITLE_COLUMNS;
+    return grown > least ? grown : least;
+}
+
+// Column where the place's name starts, in the top right corner; less than
+// 2 if the terminal is too narrow for it.
+static int title_left(const char *title, const Lettering *style, int columns, int compact) {
+    // Room for the shadow and a margin.
+    return columns - lettering_cells(title, style, title_size(columns, compact)) - 3;
+}
+
+static double now_seconds(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec + ts.tv_nsec * 1e-9;
+}
+
+// --- Program ----------------------------------------------------------------
+
+// One of a deck's choices, dealt again every `seconds`.
+typedef struct {
+    Deck deck;
+    double seconds;
+    double since; // seconds since the last was dealt
+} Shuffle;
+
+// Returns whether another was dealt.
+static int reshuffle(const World *w, Shuffle *s, double dt, int *current) {
+    s->since += dt;
+    if (s->since < s->seconds) return 0;
+    *current = deal(w, &s->deck, *current);
+    s->since = 0;
+    return 1;
+}
+
+// The road, everything driving on it, and the clocks that pace the camera
+// and the changes of scene and weather.
+typedef struct {
+    World world;
+    Ego ego;
+    TrafficCar cars[TRAFFIC];
+    double follow_heading;          // the way a camera behind the car faces; trails the car's heading
+    Shuffle scenes, weathers;       // random changes of scene and of weather
+    int forecast[MOST_CHOICES];     // the deck random weather is dealt from: a card for each time in
+                                    // Options.weather_odds that a weather comes up
+    int card;                       // of `forecast`, dealt last
+    Tour tour;
+    int filming;                    // the tour was on in the frame before
+    Vec eye_before;                 // where the camera was a frame ago
+    Air air;
+} Journey;
+
+// What the camera films on this journey.
+static Subject subject(Journey *j) {
+    return (Subject){&j->world, &j->ego, j->cars, j->follow_heading};
+}
+
+static Journey start_journey(const Options *o, int scene) {
+    Journey j = {.world = make_world(o->seed, SCENES[scene], &WEATHERS[0])};
+    j.ego = start_ego(&j.world);
+    j.follow_heading = j.ego.pose.heading;
+    j.world.landmark_azimuth = j.ego.pose.heading + LANDMARK_SIDE;
+    j.scenes = (Shuffle){{.count = SCENE_COUNT, .salt = SALT_SCENES}, .seconds = o->scene_seconds};
+    j.weathers = (Shuffle){{.salt = SALT_WEATHERS}, .seconds = WEATHER_SECONDS};
+    for (int weather = 0; weather < WEATHER_COUNT; weather++)
+        for (int k = 0; k < o->weather_odds[weather]; k++) j.forecast[j.weathers.deck.count++] = weather;
+    start_traffic(&j.world, j.cars, &j.ego);
+    return j;
+}
+
+// Apply the controls and move everything on by `dt` seconds. `eye` is where
+// the camera was in the frame before.
+static void advance(Journey *j, Controls *c, Vec eye, double dt) {
+    j->ego.paint = PAINTS[c->paint].color;
+    int new_scene = j->world.scene != SCENES[c->scene];
+    j->world.scene = SCENES[c->scene];
+    if (new_scene) match_traffic(&j->world, j->cars);
+    j->world.weather = weather_in(j->world.scene, c->weather);
+    if (c->paused) return;
+    j->ego.cruise = c->cruise;
+    drive(&j->world, &j->ego, j->cars, dt);
+    move_traffic(&j->world, j->cars, &j->ego, dt, j->world.time);
+    j->follow_heading += (j->ego.pose.heading - j->follow_heading) * fmin(1, 3 * dt);
+    Subject filmed = subject(j);
+    // The tour begins when it is switched on, with the car where it is by then.
+    if (!c->tour || !j->filming) j->tour = start_tour(&filmed);
+    else if (new_scene) establish(&j->tour, &filmed);
+    else roll_film(&j->tour, &filmed, dt, c->cut);
+    j->filming = c->tour;
+    c->cut = 0;
+    j->world.time += dt;
+    j->air = blown(j->air, sub(eye, j->eye_before), dt);
+    j->eye_before = eye;
+    if (c->shuffle) reshuffle(&j->world, &j->scenes, dt, &c->scene);
+    if (c->changeable && reshuffle(&j->world, &j->weathers, dt, &j->card))
+        c->weather = j->forecast[j->card];
+    j->world.landmark_azimuth += (j->ego.pose.heading + LANDMARK_SIDE - j->world.landmark_azimuth) *
+                                 fmin(1, LANDMARK_FOLLOW_RATE * dt);
+}
+
+// Where the camera is: on tour, or where the user put it, further up and
+// back when the autonomy view needs to show the road ahead.
+static View camera_view(const Controls *c, Journey *j) {
+    Subject filmed = subject(j);
+    if (c->tour) return tour_view(&j->tour, &filmed, c->view);
+    View view = c->view;
+    view.distance += CAMERA_BACK_OFF;
+    if (c->autonomy) {
+        view.elevation += AUTONOMY_RISE;
+        view.distance += AUTONOMY_BACK_OFF;
+    }
+    return view;
+}
+
+// Size of the picture in characters: as asked for, else the terminal's.
+static void picture_size(const Options *o, int *columns, int *rows) {
+    struct winsize ws;
+    *columns = o->columns;
+    *rows = o->rows;
+    if (!*columns && ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0) {
+        *columns = ws.ws_col;
+        *rows = ws.ws_row;
+    }
+    if (!*columns) { *columns = 120; *rows = 40; }
+}
+
+// Make the frame and the text buffer fit a picture of this many characters.
+static void resize(Frame *f, char **text, int columns, int rows) {
+    if (f->width == columns * SUPERSAMPLE && f->height == rows * SUPERSAMPLE) return;
+    frame_resize(f, columns * SUPERSAMPLE, rows * SUPERSAMPLE);
+    *text = realloc(*text, (size_t)columns * rows * CELL_BYTES + 64);
+}
+
+// Seconds to move on by this frame. On screen it waits out the rest of the
+// frame; offline every frame is the same length so the output is repeatable.
+static double frame_step(double *last, int interactive, int fps) {
+    double frame_time = 1.0 / fps, elapsed = now_seconds() - *last;
+    if (interactive && elapsed < frame_time) {
+        usleep((useconds_t)((frame_time - elapsed) * 1e6));
+        elapsed = frame_time;
+    }
+    *last = now_seconds();
+    // A frame that came late moves on by no more than a frame and a half.
+    return interactive ? fmin(elapsed, 1.5 * frame_time) : frame_time;
+}
+
+// How the car is driving, and where: `head` stands out, `rest` follows it.
+static void status_text(const Journey *j, const Controls *c, unsigned seed, char *head,
+                        char *rest, size_t size) {
+    const Ego *e = &j->ego;
+    snprintf(head, size, " AUTOPILOT  %-17s ", MODE_NAME[e->mode]);
+    snprintf(rest, size, " %3.0f km/h (set %3.0f)  steer %+5.1f deg  lane %d  %s  %s  %s  seed %u ",
+             e->mover.speed * 3.6, e->cruise * 3.6, e->steer * 360 / TWO_PI, e->mover.lane + 1,
+             PAINTS[c->paint].name, j->world.scene->name, j->world.weather->name, seed);
+}
+
+// What the car is about to do.
+static void plan_text(const Journey *j, char *text, size_t size) {
+    const Ego *e = &j->ego;
+    char lead[60] = "no car ahead ";
+    if (e->plan.lead >= 0)
+        snprintf(lead, sizeof lead, "car ahead: %2.0f m, %3.0f km/h ",
+                 gap_between(mover(j->cars, e, TRAFFIC), mover(j->cars, e, e->plan.lead)),
+                 j->cars[e->plan.lead].mover.speed * 3.6);
+    snprintf(text, size,
+             " PLAN  target %3.0f km/h  curve limit %3.0f km/h  steering at a point %2.0f m ahead  %s",
+             e->plan.target_speed * 3.6, e->plan.curve_speed * 3.6, pursuit_lookahead(e), lead);
+}
+
+static const Lettering READOUT = {NULL, 0, 0, {255, 255, 255}, {150, 170, 200}, {0, 0, 0}};
+enum { READOUT_SIZE = 1, READOUT_LENGTH = 240 };
+
+// A line of text over the picture: lettered large in `style` at `size`, or
+// with size 0 plain, its first `bold` characters standing out.
+typedef struct {
+    char text[2 * READOUT_LENGTH];
+    const Lettering *style;
+    int size, bold;
+    int top, left;
+} Label;
+enum { MOST_LABELS = 3 };
+
+static Area label_area(const Label *l) {
+    if (l->size) return lettering_area(l->text, l->style, l->top, l->left, l->size);
+    return (Area){l->top, l->left, 1, (int)strlen(l->text)};
+}
+
+static void print_label(const Label *l) {
+    if (l->size) letter(l->text, l->style, l->top, l->left, l->size);
+    else printf("\x1b[%d;%dH\x1b[0;1m%.*s\x1b[0;2m%s\x1b[0m", l->top, l->left, l->bold, l->text,
+                l->text + l->bold);
+}
+
+// What is written over the picture, in the order to print it: the place's
+// name in the top right corner in its own lettering, unless the terminal is
+// too narrow for it, and the readouts at the top left: the status and, in
+// the autonomy view, the plan under it. The readouts are lettered large if
+// all of them fit left of the name and are plain text if any does not;
+// plain, they lie over the name where they meet. Returns how many there are.
+static int labels(const Journey *j, const Controls *c, const Options *o, int columns, Label *out) {
+    const Scene *scene = j->world.scene;
+    int count = 0, room = title_left(scene->name, &scene->lettering, columns, o->compact_title);
+    if (room >= 2) {
+        out[count] = (Label){.style = &scene->lettering, .size = title_size(columns, o->compact_title),
+                             .top = TITLE_ROW, .left = room};
+        snprintf(out[count++].text, sizeof out->text, "%s", scene->name);
+    }
+    char head[2][READOUT_LENGTH] = {"", ""}, rest[2][READOUT_LENGTH];
+    status_text(j, c, o->seed, head[0], rest[0], READOUT_LENGTH);
+    if (c->autonomy) plan_text(j, rest[1], READOUT_LENGTH);
+    int lines = c->autonomy ? 2 : 1, large = 1, first = count;
+    for (int i = 0; i < lines; i++) {
+        out[count] = (Label){.bold = (int)strlen(head[i])};
+        snprintf(out[count].text, sizeof out->text, "%s%s", head[i], rest[i]);
+        if (lettering_cells(out[count++].text, &READOUT, READOUT_SIZE) + 3 > room) large = 0;
+    }
+    int pitch = lettering_rows(READOUT_SIZE) + 1; // rows from one large readout to the next
+    for (int i = 0; i < lines; i++) {
+        Label *l = &out[first + i];
+        if (large) l->style = &READOUT, l->size = READOUT_SIZE, l->top = 2 + i * pitch, l->left = 2;
+        else l->top = 1 + i, l->left = 1;
+    }
+    return count;
+}
+
+int main(int argc, char **argv) {
+    // Two copies started in the same second still get different drives.
+    Options options = {.seed = (unsigned)time(NULL) ^ (unsigned)getpid() * 0x9E3779B1u,
+                       .scene_seconds = SHUFFLE_SECONDS, .fps = USUAL_FPS};
+    Controls controls = {.view = DEFAULT_VIEW, .cruise = DEFAULT_CRUISE};
+    int status = read_settings(argc, argv, &options, &controls);
+    if (status >= 0) return status;
+
+    Journey journey = start_journey(&options, controls.scene);
+    if (controls.shuffle) controls.scene = deal(&journey.world, &journey.scenes.deck, -1);
+    if (controls.changeable) {
+        journey.card = deal(&journey.world, &journey.weathers.deck, -1);
+        controls.weather = journey.forecast[journey.card];
+    }
+    Frame frame = {0};
+    char *text = NULL;
+    struct { double drawing, text; int frames; } timing = {0}; // seconds spent, for --timing
+    int interactive = options.frame_limit == 0;
+    if (interactive) setup_terminal();
+
+    double last = now_seconds();
+    for (int tick = 0; interactive || tick < options.frame_limit; tick++) {
+        int columns, rows;
+        picture_size(&options, &columns, &rows);
+        resize(&frame, &text, columns, rows);
+        double dt = frame_step(&last, interactive, options.fps);
+
+        handle_input(&controls);
+        if (controls.quit) break;
+        advance(&journey, &controls, frame.eye, dt);
+
+        double started = now_seconds();
+        Subject filmed = subject(&journey);
+        aim_camera(&frame, &filmed, camera_view(&controls, &journey));
+        // Offline only the last frame is shown, so only it is drawn, unless
+        // the drawing is what is being timed.
+        int shown = interactive || tick == options.frame_limit - 1;
+        if (!shown && !options.timing) continue;
+        draw_world(&frame, &journey.world, &journey.ego, journey.cars, journey.air, controls.autonomy);
+        double drawn = now_seconds();
+        Picture picture = {&frame, &journey.world};
+        Label over[MOST_LABELS];
+        Area kept[MOST_LABELS];
+        int label_count = labels(&journey, &controls, &options, columns, over);
+        for (int k = 0; k < label_count; k++) kept[k] = label_area(&over[k]);
+        size_t length = picture_to_text(&picture, sample_color, columns, rows, kept, label_count, text);
+        timing.drawing += drawn - started;
+        timing.text += now_seconds() - drawn;
+        timing.frames++;
+        if (!shown) continue;
+        fwrite(text, 1, length, stdout);
+        for (int k = 0; k < label_count; k++) print_label(&over[k]);
+        fflush(stdout);
+    }
+
+    if (interactive) restore_terminal();
+    else printf("\x1b[0m\n");
+    if (options.timing && timing.frames)
+        fprintf(stderr, "%d frames of %d by %d characters: %.2f ms a frame to draw, %.2f ms to turn into text\n",
+                timing.frames, frame.width / SUPERSAMPLE, frame.height / SUPERSAMPLE,
+                timing.drawing * 1000 / timing.frames, timing.text * 1000 / timing.frames);
+    frame_free(&frame);
+    free(text);
+    return 0;
+}

@@ -1,0 +1,91 @@
+// Parts that more than one scene is built from: trees, buildings, street
+// furniture, the edge of a road over water, and what stands on a horizon.
+// `side` is -1 left of the road, +1 right.
+#ifndef JUNIPER_PROPS_H
+#define JUNIPER_PROPS_H
+
+#include "draw.h"
+#include "world.h"
+
+// What kind of surroundings segment `i` runs through.
+Biome biome(const World *w, int i);
+// Whether the land on one side of segment `i` falls away.
+int falls_away(const World *w, int i, int side);
+// Repeatable random number in [0, 1) for item `k` on one side of segment `i`.
+double rnd(const World *w, int i, int side, int k);
+// Spot beside segment `i`, `away` meters from the middle of the road.
+Pose beside(World *w, int i, int side, double away);
+
+// Colors.
+static const Vec BARK = {0.2, 0.13, 0.07};
+static const Vec PINE = {0.06, 0.22, 0.09}, SNOWY_PINE = {0.13, 0.27, 0.22};
+static const Vec LEAF = {0.14, 0.28, 0.06}, BUSH_GREEN = {0.07, 0.2, 0.08};
+static const Vec PLANE_GREEN = {0.2, 0.32, 0.1}, CHERRY = {0.8, 0.4, 0.52};
+static const Vec PALM_GREEN = {0.2, 0.4, 0.12};
+static const Vec AUTUMN[] = {{0.65, 0.12, 0.04}, {0.72, 0.36, 0.05}, {0.66, 0.55, 0.08}};
+static const Vec WARM_LIGHT = {1.0, 0.8, 0.45};
+static const Vec STEEL = {0.3, 0.32, 0.36}, CONCRETE = {0.2, 0.2, 0.21};
+enum { NEON_COUNT = 5 };
+extern const Vec NEON[NEON_COUNT];
+
+// Trees. `variety` in [0, 1) turns the tree and shifts the shade of `color`.
+typedef void (*TreeFn)(Frame *f, Pose pose, double scale, double variety, Vec color);
+void conifer(Frame *f, Pose pose, double scale, double variety, Vec color);
+void broadleaf(Frame *f, Pose pose, double scale, double variety, Vec color);
+void palm(Frame *f, Pose pose, double scale, double variety, Vec color);
+void shrub(Frame *f, Pose pose, double scale, double variety, Vec color);
+Vec shade(Vec color, double variety);
+
+// One kind of tree growing beside the road: `rows` rows starting `nearest`
+// meters out, a tree in each with chance `density`. `salt` keeps two
+// plantings on the same segment apart.
+typedef struct {
+    TreeFn tree;
+    Vec color;
+    int rows;
+    double density, nearest;
+    int salt;
+} Planting;
+void plant(Frame *f, World *w, int i, int side, const Planting *p);
+
+// Buildings. Windows face the road and the oncoming driver.
+typedef struct {
+    Vec wall, roof, window;
+    double half_width, half_depth;   // across and along the road
+    double min_height, extra_height; // height = min + extra * random^2
+    double roof_height, roof_inset;  // 0 height = flat; inset 0 steep sides, 1 pointed
+    double lit;                      // share of the windows that are lit
+    int neon;                        // hang a neon sign on the street side
+    double glow;                     // of the walls and roof, so that their color shows at night
+} BuildingStyle;
+void building(Frame *f, World *w, Pose pose, int i, int side, const BuildingStyle *b);
+
+// A neon sign board reaching over the pavement beside segment `i`.
+void sign_board(Frame *f, World *w, int i, int side);
+void street_lamp(Frame *f, Pose pose, int side);
+// The lit head of a lamp over a road, a box from `low` to `high` as box()
+// takes them, and the air it lights up under it.
+void lamp_head(Frame *f, Pose pose, Vec low, Vec high, Vec color, double glow);
+
+// One segment of the edge of the road over water: a railing and the side
+// of the deck.
+void deck_edge(Frame *f, World *w, int i, int side);
+// Now and then, with the given chance per berth, a cruise boat lies on the
+// water off this side of segment `i`.
+void boats(Frame *f, World *w, int i, int side, double chance);
+
+// On the horizon; each returns whether the direction hits it, with its color.
+// A lattice tower `across` radians from its axis, in `paint`, or with
+// `bands` in that and white by turns.
+int tower(double across, double up, double time, Vec paint, int bands, Vec *color);
+static const double TOWER_HEIGHT = 0.2; // rad, to its tip
+// Apartment blocks all the way round, as a band of lit windows.
+int skyline(double azimuth, double up, Vec *color);
+// The towers of a city's center, `half_width` radians to either side of
+// `across` 0 and up to `tallest` radians high in the middle.
+int downtown(double across, double up, double half_width, double tallest, Vec *color);
+
+// Fireworks in the sky ahead: the color to see in place of `color`.
+Vec fireworks(const SkyView *v, Vec color);
+
+#endif

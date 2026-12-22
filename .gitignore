@@ -1,0 +1,5 @@
+juniper
+tests/traffic_test
+tests/text_test
+tests/camera_test
+tests/settings_test
