@@ -462,14 +462,14 @@ enum { NOSE_CORNER_CUTS = 3 };
 static const double NOSE_CORNER[NOSE_CORNER_CUTS] = {2.23, 2.32, 2.38};
 static const double TAIL_CORNER[2] = {-2.275, -2.18}; // and around the corners of its tail
 
-// A small black patch on the lower side of the body, from `z0` to `z1` along
-// the car and from `low` to `high` over the road.
+// A small patch on the lower side of the body, from `z0` to `z1` along the
+// car and from `low` to `high` over the road.
 static void side_patch(Frame *f, Pose pose, const Shape *shape, int side, double z0, double z1,
-                       double low, double high) {
+                       double low, double high, Vec color, double glow) {
     Station a = section(shape, z0), b = section(shape, z1);
     quad(f, skin(pose, a, side, lower_side(a, low), 0.012), skin(pose, b, side, lower_side(b, low), 0.012),
          skin(pose, b, side, lower_side(b, high), 0.012), skin(pose, a, side, lower_side(a, high), 0.012),
-         TRIM, 0);
+         color, glow);
 }
 
 static const double DOOR_HANDLE[2] = {0.02, -1.12}; // m along the car
@@ -517,20 +517,17 @@ static void trim(Frame *f, Pose pose, const Shape *shape, Vec paint, Lamps lamps
         }
         corner_band(f, pose, shape, side, 2.25, 2.30, (Span){0.30, HEADLIGHT_POCKET.low, 0}, 1, TRIM, 0);
         head_halo(f, pose, (Vec){side * 0.80, (HEADLIGHT.low + HEADLIGHT.high) / 2, NOSE_CORNER[NOSE_CORNER_CUTS - 1]});
-        // The housing of the camera on the fender, behind the front wheel.
-        side_patch(f, pose, shape, side, 1.14, 1.21, 0.79, 0.83);
+        // The housing of the camera on the fender, behind the front wheel:
+        // the side repeater is in it.
+        side_patch(f, pose, shape, side, 1.14, 1.21, 0.79, 0.83, signalling ? AMBER : TRIM,
+                   signalling ? INDICATOR_GLOW : 0);
         // The door handles lie flush: a dark dash at the rear edge of each door.
         for (int door = 0; door < 2; door++)
-            side_patch(f, pose, shape, side, DOOR_HANDLE[door] - 0.06, DOOR_HANDLE[door] + 0.06, 0.95, 0.98);
+            side_patch(f, pose, shape, side, DOOR_HANDLE[door] - 0.06, DOOR_HANDLE[door] + 0.06, 0.95, 0.98, TRIM, 0);
         if (signalling) {
-            // Behind, the lamp that wraps around the corner; on the mirror,
-            // a strip in the black band, seen from ahead and from the side.
+            // Behind, the lamp that wraps around the corner.
             indicator(f, pose, (Vec){side * 0.72, 1.03, -2.315}, (Vec){0.07, 0.03, 0.02});
             indicator(f, pose, (Vec){side * 0.92, 1.03, -2.21}, (Vec){0.02, 0.03, 0.06});
-            Vec m = mirror_place(shape, side);
-            double strip = m.y + (0.03 + MIRROR_BAND) / 2;
-            indicator(f, pose, (Vec){m.x, strip, m.z + MIRROR_DEEP}, (Vec){0.07, 0.012, 0.008});
-            indicator(f, pose, (Vec){m.x + side * MIRROR_HALF, strip, m.z + 0.015}, (Vec){0.008, 0.012, 0.04});
         }
     }
 }

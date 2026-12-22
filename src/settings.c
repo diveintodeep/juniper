@@ -349,7 +349,7 @@ static void print_help(FILE *out, const char *program) {
             "\n"
             "                 or \"random\": it changes every %.0f seconds\n"
             "  --seed N       road to drive, as a number (default: a new one each run;\n"
-            "                 the status line shows it)\n"
+            "                 it is printed when the program ends)\n"
             "  --autonomy     show what the car sees and plans: its lane, detected\n"
             "                 cars (the one it reacts to in red) and its path in blue\n"
             "  --tour         let the camera film the drive by itself (for a screensaver)\n"

@@ -9,7 +9,7 @@
 
 enum { TRAFFIC = 6 }; // vehicles around the self-driving car
 static const double SIGNAL_SECONDS = 1.5; // a driver indicates this long before moving over
-static const double MIN_CRUISE = 15.0, MAX_CRUISE = 45.0, DEFAULT_CRUISE = 30; // m/s
+static const double MIN_CRUISE = 15.0, MAX_CRUISE = 140 / 3.6, DEFAULT_CRUISE = 30; // m/s
 
 // Anything driving on the road, as the others see it: traffic and the
 // self-driving car alike.

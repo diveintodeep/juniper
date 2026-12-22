@@ -203,26 +203,28 @@ static double frame_step(double *last, int interactive, int fps) {
 }
 
 // How the car is driving, and where: `head` stands out, `rest` follows it.
-static void status_text(const Journey *j, const Controls *c, unsigned seed, char *head,
-                        char *rest, size_t size) {
+static void status_text(const Journey *j, const Controls *c, char *head, char *rest, size_t size) {
     const Ego *e = &j->ego;
-    snprintf(head, size, " AUTOPILOT  %-17s ", MODE_NAME[e->mode]);
-    snprintf(rest, size, " %3.0f km/h (set %3.0f)  steer %+5.1f deg  lane %d  %s  %s  %s  seed %u ",
+    snprintf(head, size, " FULL SELF-DRIVING  %-17s ", MODE_NAME[e->mode]);
+    snprintf(rest, size, " %3.0f km/h (set %3.0f)  steer %+5.1f deg  lane %d  %s  %s  %s ",
              e->mover.speed * 3.6, e->cruise * 3.6, e->steer * 360 / TWO_PI, e->mover.lane + 1,
-             PAINTS[c->paint].name, j->world.scene->name, j->world.weather->name, seed);
+             PAINTS[c->paint].name, j->world.scene->name, j->world.weather->name);
 }
 
-// What the car is about to do.
+// What the car is about to do. What it always has to say comes first; what
+// holds only now and then comes after, so nothing else moves as it comes and goes.
 static void plan_text(const Journey *j, char *text, size_t size) {
     const Ego *e = &j->ego;
-    char lead[60] = "no car ahead ";
+    char lead[60] = "", curve[30] = "";
     if (e->plan.lead >= 0)
-        snprintf(lead, sizeof lead, "car ahead: %2.0f m, %3.0f km/h ",
+        snprintf(lead, sizeof lead, "  car ahead: %2.0f m, %3.0f km/h",
                  gap_between(mover(j->cars, e, TRAFFIC), mover(j->cars, e, e->plan.lead)),
                  j->cars[e->plan.lead].mover.speed * 3.6);
-    snprintf(text, size,
-             " PLAN  target %3.0f km/h  curve limit %3.0f km/h  steering at a point %2.0f m ahead  %s",
-             e->plan.target_speed * 3.6, e->plan.curve_speed * 3.6, pursuit_lookahead(e), lead);
+    // A bend limits the speed only if it asks for less than the car wants.
+    if (e->plan.curve_speed < e->cruise)
+        snprintf(curve, sizeof curve, "  curve limit %3.0f km/h", e->plan.curve_speed * 3.6);
+    snprintf(text, size, " PLAN  target %3.0f km/h  steering at a point %2.0f m ahead%s%s ",
+             e->plan.target_speed * 3.6, pursuit_lookahead(e), lead, curve);
 }
 
 static const Lettering READOUT = {NULL, 0, 0, {255, 255, 255}, {150, 170, 200}, {0, 0, 0}};
@@ -264,7 +266,7 @@ static int labels(const Journey *j, const Controls *c, const Options *o, int col
         snprintf(out[count++].text, sizeof out->text, "%s", scene->name);
     }
     char head[2][READOUT_LENGTH] = {"", ""}, rest[2][READOUT_LENGTH];
-    status_text(j, c, o->seed, head[0], rest[0], READOUT_LENGTH);
+    status_text(j, c, head[0], rest[0], READOUT_LENGTH);
     if (c->autonomy) plan_text(j, rest[1], READOUT_LENGTH);
     int lines = c->autonomy ? 2 : 1, large = 1, first = count;
     for (int i = 0; i < lines; i++) {
@@ -336,8 +338,12 @@ int main(int argc, char **argv) {
         fflush(stdout);
     }
 
-    if (interactive) restore_terminal();
-    else printf("\x1b[0m\n");
+    if (interactive) {
+        restore_terminal();
+        printf("seed %u\n", options.seed); // to drive this road again: --seed
+    } else {
+        printf("\x1b[0m\n");
+    }
     if (options.timing && timing.frames)
         fprintf(stderr, "%d frames of %d by %d characters: %.2f ms a frame to draw, %.2f ms to turn into text\n",
                 timing.frames, frame.width / SUPERSAMPLE, frame.height / SUPERSAMPLE,
