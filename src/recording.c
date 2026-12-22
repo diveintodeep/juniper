@@ -2,6 +2,10 @@
 
 #include "recording.h"
 
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+
 #include "files.h"
 
 FILE *start_recording(const char *path, int columns, int rows) {
@@ -33,4 +37,71 @@ void record_frame(FILE *recording, double seconds, const char *written, size_t l
 int end_recording(FILE *recording) {
     int failed = ferror(recording);
     return !fclose(recording) && !failed;
+}
+
+FILE *open_recording(const char *path, int *columns, int *rows) {
+    FILE *recording = fopen(path, "r");
+    if (!recording) return NULL;
+    char head[1024] = "";
+    const char *width = NULL, *height = NULL;
+    if (fgets(head, sizeof head, recording)) width = strstr(head, "\"width\":"), height = strstr(head, "\"height\":");
+    if (width && height && sscanf(width + 8, "%d", columns) == 1 && sscanf(height + 9, "%d", rows) == 1)
+        return recording;
+    fclose(recording);
+    errno = 0;
+    return NULL;
+}
+
+// Write the character with the code `code` to `out` as UTF-8. Returns where
+// to go on writing.
+static char *put_character(char *out, unsigned code) {
+    if (code < 0x80) {
+        *out++ = (char)code;
+    } else if (code < 0x800) {
+        *out++ = (char)(0xC0 | code >> 6);
+        *out++ = (char)(0x80 | (code & 0x3F));
+    } else {
+        *out++ = (char)(0xE0 | code >> 12);
+        *out++ = (char)(0x80 | (code >> 6 & 0x3F));
+        *out++ = (char)(0x80 | (code & 0x3F));
+    }
+    return out;
+}
+
+// A frame is a line: [seconds, "o", "what was written"]. Lines that say
+// something else, as what was typed, are passed over. What was written is
+// the text of a JSON string, never longer than the line it is in.
+int next_frame(FILE *recording, double *seconds, char **written, size_t *length) {
+    static const char ESCAPED[] = "\"\"\\\\//b\bf\fn\nr\rt\t"; // each character after a backslash, and what it stands for
+    char *line = NULL;
+    size_t room = 0;
+    ssize_t read;
+    int found = 0;
+    while (!found && (read = getline(&line, &room, recording)) > 0) {
+        char *at;
+        *seconds = strtod(line + 1, &at);
+        const char *text = line[0] == '[' ? strstr(at, "\"o\", \"") : NULL;
+        if (!text) continue;
+        char *bigger = realloc(*written, (size_t)read + 1);
+        if (!bigger) break;
+        char *out = *written = bigger;
+        for (text += 6; *text && *text != '"'; text++) {
+            const char *stands = *text == '\\' ? strchr(ESCAPED, text[1]) : NULL;
+            if (*text != '\\') {
+                *out++ = *text;
+            } else if (text[1] == 'u') {
+                unsigned code = 0;
+                sscanf(text + 2, "%4x", &code);
+                out = put_character(out, code);
+                text += 5;
+            } else if (stands && (stands - ESCAPED) % 2 == 0) {
+                *out++ = stands[1];
+                text++;
+            }
+        }
+        *length = (size_t)(out - *written);
+        found = 1;
+    }
+    free(line);
+    return found;
 }

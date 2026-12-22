@@ -126,6 +126,11 @@ static int set_save_folder(const char *value, Options *o, Controls *c) {
     o->save_folder = folder;
     return *value && length < (int)sizeof folder;
 }
+static int set_show(const char *value, Options *o, Controls *c) {
+    (void)c;
+    o->show = value;
+    return *value != 0;
+}
 static int set_size(const char *value, Options *o, Controls *c) {
     (void)c;
     return sscanf(value, "%dx%d", &o->columns, &o->rows) == 2;
@@ -195,6 +200,7 @@ static const Setting SETTINGS[] = {
     {"frames", "a number", 0, set_frames, NULL},
     {"size", "a size like 120x40", 0, set_size, NULL},
     {"record", "the name of a file", 0, set_record, NULL},
+    {"show", "the name of a file", 0, set_show, NULL},
     {"timing", NULL, 0, set_timing, NULL},
 };
 enum { SETTING_COUNT = sizeof(SETTINGS) / sizeof(SETTINGS[0]) };
@@ -406,6 +412,10 @@ static void print_help(FILE *out, const char *program) {
             "                 FILE as a recording that asciinema plays and its \"agg\"\n"
             "                 turns into a GIF. Every frame is in it, however long\n"
             "                 it takes to draw. Large pictures make large files\n"
+            "  --show FILE    show a recording, or a picture saved with \"s\", on the\n"
+            "                 terminal, which must be as large as it was made for; q\n"
+            "                 closes it. Named without a folder, FILE is looked for\n"
+            "                 in the --save-folder\n"
             "  --timing       report at the end how long a frame took to work out\n"
             "  --config FILE  read the settings from FILE, which must be there\n"
             "  -h, --help     show this help\n"

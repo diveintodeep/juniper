@@ -118,6 +118,8 @@ int main(void) {
     expect(run(&o, &c, NULL, 0) == -1 && !strcmp(o.save_folder, at_home),
            "the file names the folder, a ~ standing for the home folder");
     write_file("");
+    const char *show[] = {"--show", "drive.cast"};
+    expect(run(&o, &c, show, 2) == -1 && o.show && !strcmp(o.show, "drive.cast"), "--show names the recording to show");
     const char *random[] = {"--scene", "random"};
     expect(run(&o, &c, random, 2) == -1 && c.shuffle, "a random scene on the command line");
 

@@ -151,7 +151,10 @@ it is, without the list of keys at its foot, as `juniper-SEED-1.cast`, then
 `--save-folder DIR` or `save-folder = ~/Pictures/juniper` in the settings
 file names; a `--record FILE` named without a folder goes there too. It is
 a recording of one frame,
-in the same format as `--record` writes. agg makes a GIF of it:
+in the same format as `--record` writes. `juniper --show juniper-12-1.cast`
+shows it on the terminal again, as it does a recording, until `q` is
+pressed; the terminal must be as large as when it was saved. agg makes a GIF
+of it:
 
     agg juniper-12-1.cast picture.gif
 

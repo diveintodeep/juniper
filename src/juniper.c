@@ -13,6 +13,7 @@
 // Build: make
 // Run:   ./juniper --help
 
+#include <errno.h>
 #include <math.h>
 #include <signal.h>
 #include <stdio.h>
@@ -358,6 +359,44 @@ static int labels(const Journey *j, const Controls *c, const Options *o, int col
     return count;
 }
 
+// Show the recording that `o` names on the terminal, each frame at its time,
+// and leave the last one there until the user closes it. Not on a terminal,
+// what the recording wrote is written out at once. Returns the status to
+// exit with.
+static int show_recording(const Options *o) {
+    char path[PATH_LENGTH];
+    saved_path(o, o->show, path);
+    int columns, rows, here_columns, here_rows;
+    FILE *recording = open_recording(path, &columns, &rows);
+    if (!recording && errno) perror(path);
+    else if (!recording) fprintf(stderr, "%s is not a recording\n", path);
+    if (!recording) return 1;
+    int on_terminal = isatty(STDOUT_FILENO);
+    picture_size(&(Options){0}, &here_columns, &here_rows);
+    if (on_terminal && (here_columns < columns || here_rows < rows)) {
+        fprintf(stderr, "%s needs a terminal of %d by %d characters, and this one is %d by %d\n", path,
+                columns, rows, here_columns, here_rows);
+        fclose(recording);
+        return 1;
+    }
+    if (on_terminal) setup_terminal();
+    Controls c = {0};
+    char *written = NULL;
+    size_t length;
+    double began = now_seconds(), seconds;
+    while (!c.quit && next_frame(recording, &seconds, &written, &length)) {
+        for (; on_terminal && !c.quit && now_seconds() - began < seconds; usleep(2000)) handle_input(&c);
+        fwrite(written, 1, length, stdout);
+        fflush(stdout);
+    }
+    for (; on_terminal && !c.quit; usleep(20000)) handle_input(&c);
+    if (on_terminal) restore_terminal();
+    else printf("\x1b[0m\n");
+    free(written);
+    fclose(recording);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     // Two copies started in the same second still get different drives.
     Options options = {.seed = (unsigned)time(NULL) ^ (unsigned)getpid() * 0x9E3779B1u,
@@ -366,6 +405,7 @@ int main(int argc, char **argv) {
     Controls controls = {.view = DEFAULT_VIEW, .cruise = DEFAULT_CRUISE};
     int status = read_settings(argc, argv, &options, &controls);
     if (status >= 0) return status;
+    if (options.show) return show_recording(&options);
 
     Journey journey = start_journey(&options, controls.scene);
     if (controls.shuffle) controls.scene = deal(&journey.world, &journey.scenes.deck, -1);

@@ -19,4 +19,15 @@ void record_frame(FILE *recording, double seconds, const char *written, size_t l
 // End the recording. Returns whether all of it reached the file.
 int end_recording(FILE *recording);
 
+// Open the recording in the file `path` to read it: `columns` and `rows`
+// become the size of the terminal it is of. Returns NULL if there is no such
+// file, with errno saying why, or if it is not a recording, with errno 0.
+FILE *open_recording(const char *path, int *columns, int *rows);
+
+// Read the next frame of a recording: when it is to be shown, in `seconds`
+// from the beginning, and what was written then, `length` bytes in `written`,
+// which is made larger as needed and is the caller's to free. Returns 0 at
+// the end of the recording.
+int next_frame(FILE *recording, double *seconds, char **written, size_t *length);
+
 #endif
