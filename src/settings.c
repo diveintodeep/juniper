@@ -93,6 +93,12 @@ static int set_fps(const char *value, Options *o, Controls *c) {
     o->fps = atoi(value);
     return o->fps >= 1;
 }
+static int set_camera_lag(const char *value, Options *o, Controls *c) {
+    (void)c;
+    char *end;
+    o->camera_lag = strtod(value, &end);
+    return end != value && !*end && o->camera_lag >= 0;
+}
 static int set_seed(const char *value, Options *o, Controls *c) {
     (void)c;
     o->seed = (unsigned)strtoul(value, NULL, 10);
@@ -119,6 +125,10 @@ static int set_compact_title(const char *value, Options *o, Controls *c) {
     (void)c;
     return read_switch(value, &o->compact_title);
 }
+static int set_hide_title(const char *value, Options *o, Controls *c) {
+    (void)c;
+    return read_switch(value, &o->hide_title);
+}
 static int set_timing(const char *value, Options *o, Controls *c) {
     (void)c;
     return read_switch(value, &o->timing);
@@ -138,6 +148,11 @@ static const char *usual_fps(void) {
     snprintf(text, sizeof(text), "%d", USUAL_FPS);
     return text;
 }
+static const char *usual_camera_lag(void) {
+    static char text[16];
+    snprintf(text, sizeof(text), "%g", USUAL_CAMERA_LAG);
+    return text;
+}
 static const char *usual_scene_seconds(void) {
     static char text[16];
     snprintf(text, sizeof(text), "%g", SHUFFLE_SECONDS);
@@ -153,8 +168,10 @@ static const Setting SETTINGS[] = {
     {"autonomy", NULL, 1, set_autonomy, off},
     {"tour", NULL, 1, set_tour, off},
     {"compact-title", NULL, 1, set_compact_title, off},
+    {"hide-title", NULL, 1, set_hide_title, off},
     {"threads", "a whole number, 1 or above", 1, set_threads, usual_threads},
     {"fps", "a whole number, 1 or above", 1, set_fps, usual_fps},
+    {"camera-lag", "a number of seconds, 0 or above", 1, set_camera_lag, usual_camera_lag},
     {"seed", "a number", 0, set_seed, NULL},
     {"frames", "a number", 0, set_frames, NULL},
     {"size", "a size like 120x40", 0, set_size, NULL},
@@ -354,12 +371,17 @@ static void print_help(FILE *out, const char *program) {
             "                 cars (the one it reacts to in red) and its path in blue\n"
             "  --tour         let the camera film the drive by itself (for a screensaver)\n"
             "  --compact-title  letter the scene name at half the size\n"
+            "  --hide-title   do not letter the scene name over the picture\n"
             "  --threads N    work on N threads at most, and never on more than the\n"
             "                 machine has processors (default: %d). More finish a\n"
             "                 frame sooner but take more processor time together;\n"
             "                 the picture is the same\n"
             "  --fps N        draw N frames a second (default: %d). Fewer take less\n"
             "                 of the processor and move less smoothly\n"
+            "  --camera-lag N the camera behind the car turns the way the car has\n"
+            "                 turned N seconds late (default: %g). Later, and bends\n"
+            "                 swing the far background less and show more of the\n"
+            "                 side of the car\n"
             "  --frames N     simulate N frames, print the last one and exit\n"
             "  --size WxH     size in characters (default: the terminal size)\n"
             "  --timing       report at the end how long a frame took to work out\n"
@@ -375,7 +397,7 @@ static void print_help(FILE *out, const char *program) {
             "    scene = seoul          an option above, without its \"--\"\n"
             "    tour = yes             an option that takes no value: yes or no\n"
             "  It may hold\n   ",
-            WEATHER_SECONDS, USUAL_THREADS, USUAL_FPS, path);
+            WEATHER_SECONDS, USUAL_THREADS, USUAL_FPS, USUAL_CAMERA_LAG, path);
     for (int i = 0; i < SETTING_COUNT; i++)
         if (SETTINGS[i].kept) fprintf(out, " %s", SETTINGS[i].name);
     fprintf(out, ",\n  and what has no option:\n");

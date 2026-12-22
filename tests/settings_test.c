@@ -93,6 +93,16 @@ int main(void) {
     expect(run(&o, &c, no_fps, 2) == 1, "--fps takes no fewer than 1");
     write_file("fps = 20\n");
     expect(run(&o, &c, NULL, 0) == -1 && o.fps == 20, "the file sets the frames a second");
+    const char *lag[] = {"--camera-lag", "2.5"}, *no_lag[] = {"--camera-lag", "-1"};
+    expect(run(&o, &c, lag, 2) == -1 && o.camera_lag == 2.5, "--camera-lag sets how late the camera turns");
+    expect(run(&o, &c, no_lag, 2) == 1, "--camera-lag takes no less than 0");
+    write_file("camera-lag = 4\n");
+    expect(run(&o, &c, NULL, 0) == -1 && o.camera_lag == 4, "the file sets how late the camera turns");
+    const char *hide[] = {"--hide-title"};
+    expect(run(&o, &c, NULL, 0) == -1 && !o.hide_title, "the scene name is shown unless told otherwise");
+    expect(run(&o, &c, hide, 1) == -1 && o.hide_title, "--hide-title hides the scene name");
+    write_file("hide-title = yes\n");
+    expect(run(&o, &c, NULL, 0) == -1 && o.hide_title, "the file hides the scene name");
     const char *random[] = {"--scene", "random"};
     expect(run(&o, &c, random, 2) == -1 && c.shuffle, "a random scene on the command line");
 

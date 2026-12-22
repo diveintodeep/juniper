@@ -14,6 +14,11 @@ static const double SHUFFLE_SECONDS = 90, WEATHER_SECONDS = 150;
 // of the processor, and move less smoothly.
 enum { USUAL_FPS = 30 };
 
+// How long, in seconds, the camera behind the car takes to turn the way the
+// car has turned, unless told otherwise. Longer, and bends swing the far
+// background less, and show more of the side of the car.
+static const double USUAL_CAMERA_LAG = 3;
+
 // What can be changed while the program runs.
 typedef struct {
     View view;
@@ -36,10 +41,12 @@ typedef struct {
     int frame_limit;   // 0: run until the user quits
     int columns, rows; // 0: as large as the terminal
     int compact_title;
+    int hide_title; // the place's name is not written over the picture
     int weather_odds[3]; // with random weather, how often it is clear, rains and snows: cards of a deck
     int timing; // report at the end how long a frame took
     double scene_seconds; // with a random scene, how long to stay in one
     int fps; // frames a second
+    double camera_lag; // seconds the camera behind the car trails the car's heading by
 } Options;
 
 // Take the terminal over for a moving picture, keys and the mouse, and give

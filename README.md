@@ -90,9 +90,11 @@ most:
 | `--weather NAME` | `clear`, `rain` or `snow`, or `random` |
 | `--tour` | the camera films the drive by itself |
 | `--autonomy` | shows what the car sees and plans |
+| `--hide-title` | leaves the scene name out of the picture |
 | `--seed N` | the same road again |
 | `--fps N` | frames a second (30 unless told otherwise) |
 | `--threads N` | how many threads to work on at most (8 unless told otherwise) |
+| `--camera-lag N` | the camera turns after the car N seconds late (3 unless told otherwise): later, and bends swing the far background less |
 
 While it runs:
 

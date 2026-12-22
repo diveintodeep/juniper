@@ -98,6 +98,7 @@ typedef struct {
     Ego ego;
     TrafficCar cars[TRAFFIC];
     double follow_heading;          // the way a camera behind the car faces; trails the car's heading
+    double camera_lag;              //   by this many seconds: Options.camera_lag
     Shuffle scenes, weathers;       // random changes of scene and of weather
     int forecast[MOST_CHOICES];     // the deck random weather is dealt from: a card for each time in
                                     // Options.weather_odds that a weather comes up
@@ -117,6 +118,7 @@ static Journey start_journey(const Options *o, int scene) {
     Journey j = {.world = make_world(o->seed, SCENES[scene], &WEATHERS[0])};
     j.ego = start_ego(&j.world);
     j.follow_heading = j.ego.pose.heading;
+    j.camera_lag = o->camera_lag;
     j.world.landmark_azimuth = j.ego.pose.heading + LANDMARK_SIDE;
     j.scenes = (Shuffle){{.count = SCENE_COUNT, .salt = SALT_SCENES}, .seconds = o->scene_seconds};
     j.weathers = (Shuffle){{.salt = SALT_WEATHERS}, .seconds = WEATHER_SECONDS};
@@ -138,7 +140,7 @@ static void advance(Journey *j, Controls *c, Vec eye, double dt) {
     j->ego.cruise = c->cruise;
     drive(&j->world, &j->ego, j->cars, dt);
     move_traffic(&j->world, j->cars, &j->ego, dt, j->world.time);
-    j->follow_heading += (j->ego.pose.heading - j->follow_heading) * fmin(1, 3 * dt);
+    j->follow_heading += (j->ego.pose.heading - j->follow_heading) * fmin(1, dt / j->camera_lag);
     Subject filmed = subject(j);
     // The tour begins when it is switched on, with the car where it is by then.
     if (!c->tour || !j->filming) j->tour = start_tour(&filmed);
@@ -252,15 +254,16 @@ static void print_label(const Label *l) {
 }
 
 // What is written over the picture, in the order to print it: the place's
-// name in the top right corner in its own lettering, unless the terminal is
-// too narrow for it, and the readouts at the top left: the status and, in
+// name in the top right corner in its own lettering, unless it is hidden or
+// the terminal is too narrow for it, and the readouts at the top left: the status and, in
 // the autonomy view, the plan under it. The readouts are lettered large if
-// all of them fit left of the name and are plain text if any does not;
+// all of them fit left of the name, or in the whole width if it is hidden, and are plain text if any does not;
 // plain, they lie over the name where they meet. Returns how many there are.
 static int labels(const Journey *j, const Controls *c, const Options *o, int columns, Label *out) {
     const Scene *scene = j->world.scene;
     int count = 0, room = title_left(scene->name, &scene->lettering, columns, o->compact_title);
-    if (room >= 2) {
+    if (o->hide_title) room = columns;
+    else if (room >= 2) {
         out[count] = (Label){.style = &scene->lettering, .size = title_size(columns, o->compact_title),
                              .top = TITLE_ROW, .left = room};
         snprintf(out[count++].text, sizeof out->text, "%s", scene->name);
@@ -286,7 +289,8 @@ static int labels(const Journey *j, const Controls *c, const Options *o, int col
 int main(int argc, char **argv) {
     // Two copies started in the same second still get different drives.
     Options options = {.seed = (unsigned)time(NULL) ^ (unsigned)getpid() * 0x9E3779B1u,
-                       .scene_seconds = SHUFFLE_SECONDS, .fps = USUAL_FPS};
+                       .scene_seconds = SHUFFLE_SECONDS, .fps = USUAL_FPS,
+                       .camera_lag = USUAL_CAMERA_LAG};
     Controls controls = {.view = DEFAULT_VIEW, .cruise = DEFAULT_CRUISE};
     int status = read_settings(argc, argv, &options, &controls);
     if (status >= 0) return status;
