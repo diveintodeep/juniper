@@ -13,8 +13,11 @@ mode=compare
 sums=${1:-/tmp/juniper-outputs.sums}
 dir=$(mktemp -d)
 n=100
-# The scenes are the words of the line under "--scene NAME" in the help.
-scenes=$(./juniper --help | grep -A1 -- "--scene NAME" | tail -1)
+# The scenes are those that the settings file, as the program writes it, has
+# a "stars.SCENE" line for.
+XDG_CONFIG_HOME=$dir ./juniper --frames 1 --size 20x5 > /dev/null
+scenes=$(sed -n 's/^# stars\.\(.*\) = .*/\1/p' "$dir/juniper/juniper.conf")
+rm -r "$dir/juniper"
 # No settings file: the outputs must not depend on whose machine this is.
 run() { n=$((n + 1)); echo "./juniper --config /dev/null $* | md5sum | cut -c1-12 > $dir/$n; echo \"\$(cat $dir/$n)  $*\" > $dir/$n"; }
 {

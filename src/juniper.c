@@ -237,11 +237,9 @@ static FILE *begin_recording(const Options *o, char *path) {
     return recording;
 }
 
-// What the keys do that matter while the drive is paused: shown then, at the
-// foot of the picture, once the camera has been still for GUIDE_AFTER
+// What the keys do that matter while the drive is paused is shown then, at
+// the foot of the picture, once the camera has been still for GUIDE_AFTER
 // seconds. What is said about a saved picture stays for NOTICE_SECONDS.
-static const char *const GUIDE =
-    " PAUSED   p: resume   drag, arrows: turn   wheel: distance   z x: lens   h: text   s: save picture ";
 static const double GUIDE_AFTER = 0.6, NOTICE_SECONDS = 3;
 
 // Show the recording that `o` names on the terminal, each frame at its time,
@@ -334,7 +332,8 @@ int main(int argc, char **argv) {
     Page page = {0};
     Timing spent = {0};
     double still = 0, notice_left = 0; // seconds the camera has been still, and that `notice` stays
-    char notice[PATH_ROOM + 32] = "";
+    char notice[PATH_ROOM + 32] = "", guide[READOUT_LENGTH];
+    write_guide(guide, sizeof guide);
     if (interactive) setup_terminal();
 
     double last = now_seconds();
@@ -369,7 +368,7 @@ int main(int argc, char **argv) {
             controls.save = 0;
         }
         if (notice_left > 0) add_foot(&page, notice);
-        else if (controls.paused && still > GUIDE_AFTER) add_foot(&page, GUIDE);
+        else if (controls.paused && still > GUIDE_AFTER) add_foot(&page, guide);
         set_picture(&page, &picture);
         spent.drawing += drawn - started;
         spent.text += now_seconds() - drawn;

@@ -8,7 +8,8 @@
 
 // With "--scene random" the drive moves on to another place this often
 // unless told otherwise, and with "--weather random" to other weather.
-static const double SHUFFLE_SECONDS = 90, WEATHER_SECONDS = 150;
+static const double SHUFFLE_SECONDS = 90;
+enum { WEATHER_SECONDS = 150 };
 
 // How many frames a second it draws unless told otherwise: fewer take less
 // of the processor, and move less smoothly.
@@ -67,5 +68,14 @@ void restore_terminal(void);
 // Act on the keys pressed and the mouse moved since the last call. Does
 // nothing unless the terminal was taken over.
 void handle_input(Controls *c);
+
+// The keys and the mouse, for the help: how many kinds of them there are,
+// what each is called and what it does.
+int key_count(void);
+const char *key_name(int i);
+const char *key_about(int i);
+
+// What the keys do that matter while the drive is paused, as a line of text.
+void write_guide(char *text, size_t size);
 
 #endif

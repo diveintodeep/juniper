@@ -23,10 +23,13 @@
 // set() takes the value as text and returns whether it is one.
 typedef struct {
     const char *name;
-    const char *needs; // what its value is, for when it is not; NULL: a switch, on or off
+    const char *value; // what the help calls its value; NULL: a switch, on or off
+    const char *needs; // what its value is, for when it is not
     int kept;          // whether the settings file may hold it: not what differs from run to run
     int (*set)(const char *value, Options *o, Controls *c);
-    const char *(*standard)(void); // the value built in, as text
+    const char *(*standard)(void);   // the value built in, as text
+    const char *(*choice)(int i);    // the names its value may be, then NULL; or no such names
+    const char *about, *otherwise;   // for the help: what it is for, and what happens without it
 } Setting;
 
 static const char *YES = "yes", *NO = "no";
@@ -160,51 +163,76 @@ static const char *first_scene(void) { return SCENES[0]->key; }
 static const char *first_weather(void) { return WEATHERS[0].key; }
 static const char *usual_odds(void) { return DEFAULT_WEATHER_ODDS; }
 static const char *off(void) { return NO; }
-static const char *usual_threads(void) {
+static const char *as_text(double number) {
     static char text[16];
-    snprintf(text, sizeof(text), "%d", USUAL_THREADS);
+    snprintf(text, sizeof(text), "%g", number);
     return text;
 }
-static const char *usual_fps(void) {
-    static char text[16];
-    snprintf(text, sizeof(text), "%d", USUAL_FPS);
-    return text;
-}
-static const char *usual_camera_lag(void) {
-    static char text[16];
-    snprintf(text, sizeof(text), "%g", USUAL_CAMERA_LAG);
-    return text;
-}
+static const char *usual_threads(void) { return as_text(USUAL_THREADS); }
+static const char *usual_fps(void) { return as_text(USUAL_FPS); }
+static const char *usual_camera_lag(void) { return as_text(USUAL_CAMERA_LAG); }
+static const char *usual_scene_seconds(void) { return as_text(SHUFFLE_SECONDS); }
 static const char *usual_save_folder(void) { return USUAL_SAVE_FOLDER; }
-static const char *usual_scene_seconds(void) {
-    static char text[16];
-    snprintf(text, sizeof(text), "%g", SHUFFLE_SECONDS);
-    return text;
-}
+static const char *scene_choice(int i) { return i < SCENE_COUNT ? SCENES[i]->key : NULL; }
+static const char *weather_choice(int i) { return i < WEATHER_COUNT ? WEATHERS[i].key : NULL; }
 
 static const Setting SETTINGS[] = {
-    {"scene", "the name of a scene, or \"random\"", 1, set_scene, first_scene},
-    {"scene-seconds", "a number above 0", 1, set_scene_seconds, usual_scene_seconds},
-    {"weather", "the name of a weather, or \"random\"", 1, set_weather, first_weather},
-    {"weather-odds", "three whole numbers like 2:1:1, not all 0 and at most 32 together", 1,
-     set_weather_odds, usual_odds},
-    {"autonomy", NULL, 1, set_autonomy, off},
-    {"tour", NULL, 1, set_tour, off},
-    {"compact-title", NULL, 1, set_compact_title, off},
-    {"hide-title", NULL, 1, set_hide_title, off},
-    {"threads", "a whole number, 1 or above", 1, set_threads, usual_threads},
-    {"fps", "a whole number, 1 or above", 1, set_fps, usual_fps},
-    {"camera-lag", "a number of seconds, 0 or above", 1, set_camera_lag, usual_camera_lag},
-    {"save-folder", "the name of a folder", 1, set_save_folder, usual_save_folder},
-    {"seed", "a number", 0, set_seed, NULL},
-    {"frames", "a number", 0, set_frames, NULL},
-    {"size", "a size like 120x40", 0, set_size, NULL},
-    {"record", "the name of a file", 0, set_record, NULL},
-    {"show", "the name of a file", 0, set_show, NULL},
-    {"timing", NULL, 0, set_timing, NULL},
+    {"scene", "NAME", "the name of a scene, or \"random\"", 1, set_scene, first_scene, scene_choice,
+     "place to drive through, or \"random\": go round all of them, a while in each, in an order set by --seed",
+     NULL},
+    {"scene-seconds", "N", "a number above 0", 1, set_scene_seconds, usual_scene_seconds, NULL,
+     "with --scene random, how long to stay in a place", NULL},
+    {"weather", "NAME", "the name of a weather, or \"random\"", 1, set_weather, first_weather, weather_choice,
+     "weather to drive in, or \"random\": it changes every 150 seconds", NULL},
+    {"weather-odds", "C:R:S", "three whole numbers like 2:1:1, not all 0 and at most 32 together", 1,
+     set_weather_odds, usual_odds, NULL,
+     "with --weather random, how often it is clear, rains and snows: three whole numbers, at most 32 "
+     "together. Where it never snows, snow falls as rain; where it never rains, the sky stays clear",
+     NULL},
+    {"autonomy", NULL, NULL, 1, set_autonomy, off, NULL,
+     "show what the car sees and plans: its lane, detected cars (the one it reacts to in red) and its "
+     "path in blue",
+     NULL},
+    {"tour", NULL, NULL, 1, set_tour, off, NULL,
+     "let the camera film the drive by itself (for a screensaver)", NULL},
+    {"compact-title", NULL, NULL, 1, set_compact_title, off, NULL, "letter the scene name at half the size",
+     NULL},
+    {"hide-title", NULL, NULL, 1, set_hide_title, off, NULL, "do not letter the scene name over the picture",
+     NULL},
+    {"threads", "N", "a whole number, 1 or above", 1, set_threads, usual_threads, NULL,
+     "work on N threads at most, and never on more than the machine has processors. More finish a frame "
+     "sooner but take more processor time together; the picture is the same",
+     NULL},
+    {"fps", "N", "a whole number, 1 or above", 1, set_fps, usual_fps, NULL,
+     "draw N frames a second. Fewer take less of the processor and move less smoothly", NULL},
+    {"camera-lag", "N", "a number of seconds, 0 or above", 1, set_camera_lag, usual_camera_lag, NULL,
+     "the camera behind the car turns the way the car has turned N seconds late. Later, and bends swing "
+     "the far background less and show more of the side of the car",
+     NULL},
+    {"save-folder", "DIR", "the name of a folder", 1, set_save_folder, usual_save_folder, NULL,
+     "where pictures saved with \"s\" go, and a --record FILE named without a folder. It is made if it "
+     "is missing",
+     "the folder the program runs in"},
+    {"seed", "N", "a number", 0, set_seed, NULL, NULL, "road to drive, as a number",
+     "a new one each run; it is printed when the program ends"},
+    {"frames", "N", "a number", 0, set_frames, NULL, NULL, "simulate N frames, print the last one and exit",
+     NULL},
+    {"size", "WxH", "a size like 120x40", 0, set_size, NULL, NULL, "size in characters", "the terminal size"},
+    {"record", "FILE", "the name of a file", 0, set_record, NULL, NULL,
+     "with --frames N: show nothing, and write all N frames to FILE as a recording that asciinema plays "
+     "and its \"agg\" turns into a GIF. Every frame is in it, however long it takes to draw. Large "
+     "pictures make large files",
+     NULL},
+    {"show", "FILE", "the name of a file", 0, set_show, NULL, NULL,
+     "show a recording, or a picture saved with \"s\", on the terminal, which must be as large as it was "
+     "made for; q closes it. Named without a folder, FILE is looked for in the --save-folder",
+     NULL},
+    {"timing", NULL, NULL, 0, set_timing, NULL, NULL, "report at the end how long a frame took to work out",
+     NULL},
 };
 enum { SETTING_COUNT = sizeof(SETTINGS) / sizeof(SETTINGS[0]) };
 _Static_assert(MOST_CHOICES == 32, "the most that weather-odds says it takes");
+_Static_assert(WEATHER_SECONDS == 150, "how often weather says it changes");
 
 static const Setting *find_setting(const char *name) {
     for (int i = 0; i < SETTING_COUNT; i++)
@@ -354,6 +382,34 @@ static int read_file(const char *path, const char *program, Options *o, Controls
 
 // --- The command line -------------------------------------------------------
 
+// One entry of the help: what it is about in a column of its own, and
+// `text` beside it, broken between words into lines of HELP_COLUMNS.
+static void help_entry(FILE *out, const char *label, const char *text) {
+    enum { LEFT = 17 };
+    int column = fprintf(out, "  %-*s", LEFT - 3, label);
+    if (column >= LEFT) column += fprintf(out, " "); // a long one still stands apart from its text
+    while (*text) {
+        int word = (int)strcspn(text, " ");
+        if (column + 1 + word > HELP_COLUMNS) column = fprintf(out, "\n%*s", LEFT - 1, "") - 1;
+        column += fprintf(out, " %.*s", word, text);
+        text += word + strspn(text + word, " ");
+    }
+    fprintf(out, "\n");
+}
+
+// The help's entry of a setting: what it is for, the names its value may
+// be, and what holds without it.
+static void help_setting(FILE *out, const Setting *s) {
+    char label[40], text[1200];
+    snprintf(label, sizeof label, "--%s%s%s", s->name, s->value ? " " : "", s->value ? s->value : "");
+    int used = snprintf(text, sizeof text, "%s", s->about);
+    const char *otherwise = s->otherwise ? s->otherwise : s->value && s->standard ? s->standard() : NULL;
+    if (otherwise) used += snprintf(text + used, sizeof text - (size_t)used, " (default: %s)", otherwise);
+    for (int i = 0; s->choice && s->choice(i); i++)
+        used += snprintf(text + used, sizeof text - (size_t)used, "%s %s", i ? "" : ":", s->choice(i));
+    help_entry(out, label, text);
+}
+
 static void print_help(FILE *out, const char *program) {
     char path[PATH_ROOM];
     if (!usual_path(path)) strcpy(path, "~/.config/juniper/juniper.conf");
@@ -364,61 +420,12 @@ static void print_help(FILE *out, const char *program) {
             "road at night, drawn in the terminal as colored text. Needs a terminal\n"
             "with 24-bit color.\n"
             "\n"
-            "Options:\n"
-            "  --scene NAME   place to drive through (default: %s):\n"
-            "                ",
-            program, SCENES[0]->key);
-    for (int i = 0; i < SCENE_COUNT; i++) fprintf(out, " %s", SCENES[i]->key);
+            "Options:\n",
+            program);
+    for (int i = 0; i < SETTING_COUNT; i++) help_setting(out, &SETTINGS[i]);
+    help_entry(out, "--config FILE", "read the settings from FILE, which must be there");
+    help_entry(out, "-h, --help", "show this help");
     fprintf(out,
-            "\n"
-            "                 or \"random\": go round all of them, a while in each, in\n"
-            "                 an order set by --seed\n"
-            "  --scene-seconds N  with --scene random, how long to stay in a place\n"
-            "                 (default: %.0f)\n"
-            "  --weather-odds C:R:S  with --weather random, how often it is clear, rains\n"
-            "                 and snows: three whole numbers, at most %d together\n"
-            "                 (default: %s). Where it never snows, snow falls as\n"
-            "                 rain; where it never rains, the sky stays clear.\n"
-            "  --weather NAME weather to drive in (default: %s):\n"
-            "                ",
-            SHUFFLE_SECONDS, MOST_CHOICES, DEFAULT_WEATHER_ODDS, WEATHERS[0].key);
-    for (int i = 0; i < WEATHER_COUNT; i++) fprintf(out, " %s", WEATHERS[i].key);
-    fprintf(out,
-            "\n"
-            "                 or \"random\": it changes every %.0f seconds\n"
-            "  --seed N       road to drive, as a number (default: a new one each run;\n"
-            "                 it is printed when the program ends)\n"
-            "  --autonomy     show what the car sees and plans: its lane, detected\n"
-            "                 cars (the one it reacts to in red) and its path in blue\n"
-            "  --tour         let the camera film the drive by itself (for a screensaver)\n"
-            "  --compact-title  letter the scene name at half the size\n"
-            "  --hide-title   do not letter the scene name over the picture\n"
-            "  --threads N    work on N threads at most, and never on more than the\n"
-            "                 machine has processors (default: %d). More finish a\n"
-            "                 frame sooner but take more processor time together;\n"
-            "                 the picture is the same\n"
-            "  --fps N        draw N frames a second (default: %d). Fewer take less\n"
-            "                 of the processor and move less smoothly\n"
-            "  --camera-lag N the camera behind the car turns the way the car has\n"
-            "                 turned N seconds late (default: %g). Later, and bends\n"
-            "                 swing the far background less and show more of the\n"
-            "                 side of the car\n"
-            "  --frames N     simulate N frames, print the last one and exit\n"
-            "  --size WxH     size in characters (default: the terminal size)\n"
-            "  --save-folder DIR  where pictures saved with \"s\" go, and a --record\n"
-            "                 FILE named without a folder (default: the folder the\n"
-            "                 program runs in). It is made if it is missing\n"
-            "  --record FILE  with --frames N: show nothing, and write all N frames to\n"
-            "                 FILE as a recording that asciinema plays and its \"agg\"\n"
-            "                 turns into a GIF. Every frame is in it, however long\n"
-            "                 it takes to draw. Large pictures make large files\n"
-            "  --show FILE    show a recording, or a picture saved with \"s\", on the\n"
-            "                 terminal, which must be as large as it was made for; q\n"
-            "                 closes it. Named without a folder, FILE is looked for\n"
-            "                 in the --save-folder\n"
-            "  --timing       report at the end how long a frame took to work out\n"
-            "  --config FILE  read the settings from FILE, which must be there\n"
-            "  -h, --help     show this help\n"
             "\n"
             "Settings file:\n"
             "  What the command line does not say is taken from the settings file,\n"
@@ -429,7 +436,7 @@ static void print_help(FILE *out, const char *program) {
             "    scene = seoul          an option above, without its \"--\"\n"
             "    tour = yes             an option that takes no value: yes or no\n"
             "  It may hold\n   ",
-            WEATHER_SECONDS, USUAL_THREADS, USUAL_FPS, USUAL_CAMERA_LAG, path);
+            path);
     for (int i = 0; i < SETTING_COUNT; i++)
         if (SETTINGS[i].kept) fprintf(out, " %s", SETTINGS[i].name);
     fprintf(out, ",\n  and what has no option:\n");
@@ -443,29 +450,8 @@ static void print_help(FILE *out, const char *program) {
         }
         fprintf(out, "\n");
     }
-    fprintf(out,
-            "\n"
-            "Mouse:\n"
-            "  drag           orbit the camera around the car\n"
-            "  wheel          move closer or further away\n"
-            "\n"
-            "Keys:\n"
-            "  arrow keys     orbit the camera\n"
-            "  c              next paint color\n"
-            "  b              next scene\n"
-            "  w              next weather\n"
-            "  t              automatic camera tour on/off\n"
-            "  n              on tour: cut to the next shot\n"
-            "  v              autonomy view on/off\n"
-            "  + / -          raise or lower the cruise speed by 9 km/h (%.0f to %.0f)\n"
-            "  r              reset the view\n"
-            "  space, p       pause: the camera still moves, and the picture says how\n"
-            "  z / x          a longer or a shorter lens\n"
-            "  h              the text over the picture on/off\n"
-            "  s              save the picture as juniper-SEED-N.cast, a recording of\n"
-            "                 one frame, in the folder the program runs in\n"
-            "  q              quit\n",
-            MIN_CRUISE * 3.6, MAX_CRUISE * 3.6);
+    fprintf(out, "\nKeys and mouse:\n");
+    for (int i = 0; i < key_count(); i++) help_entry(out, key_name(i), key_about(i));
 }
 
 static const char *CONFIG = "--config";
@@ -490,7 +476,7 @@ int read_settings(int argc, char **argv, Options *o, Controls *c) {
 
     for (int i = 1; i < argc; i++) {
         const Setting *setting = strncmp(argv[i], "--", 2) ? NULL : find_setting(argv[i] + 2);
-        int takes_value = !strcmp(argv[i], CONFIG) || (setting && setting->needs);
+        int takes_value = !strcmp(argv[i], CONFIG) || (setting && setting->value);
         if ((!setting && strcmp(argv[i], CONFIG)) || (takes_value && i + 1 >= argc)) {
             fprintf(stderr, "%s: bad option '%s'; see %s --help\n", argv[0], argv[i], argv[0]);
             return 1;
