@@ -12,10 +12,10 @@ static const Vec PINE_GREEN = {0.08, 0.2, 0.09}, MARBLE = {0.6, 0.56, 0.48};
 // Stone pine: a tall bare trunk under a wide crown like an umbrella.
 static const Tree STONE_PINE = {.trunk = {{0, 0.3}, {6.6, 0.18}}, .trunk_rings = 2,
                                 .crown = {{6.4, 0.0}, {6.6, 3.4}, {7.4, 3.6}, {8.3, 2.4}, {8.7, 0.0}},
-                                .crown_rings = 5};
+                                .crown_rings = 5, .rough = 0.25};
 
 // Cypress: a dark, narrow flame of a tree.
-static const Tree CYPRESS = {.crown = {{0, 0.3}, {1.0, 0.9}, {4.5, 0.8}, {9, 0.0}}, .crown_rings = 4};
+static const Tree CYPRESS = {.crown = {{0, 0.3}, {1.0, 0.9}, {4.5, 0.8}, {9, 0.0}}, .crown_rings = 4, .rough = 0.1};
 
 // A column left standing from a temple, whole or broken off.
 static void column(Frame *f, Pose pose, double height) {

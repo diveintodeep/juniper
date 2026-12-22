@@ -36,20 +36,49 @@ Vec shade(Vec color, double variety) { return mul(color, 0.75 + 0.5 * variety); 
 const Tree CONIFER = {.trunk = {{0, 0.22}, {1.6, 0.16}}, .trunk_rings = 2,
                       .crown = {{1.0, 2.2}, {2.6, 0.9}, {2.4, 1.8}, {4.0, 0.7}, {3.8, 1.4}, {5.4, 0.5},
                                 {5.2, 1.0}, {7.5, 0.0}},
-                      .crown_rings = 8};
-// Broadleaf tree: a bare trunk under a rounded crown.
+                      .crown_rings = 8, .rough = 0.15, .fronds = 0.3};
+// Broadleaf tree: a bare trunk under a rounded crown of clumps of leaves.
 const Tree BROADLEAF = {.trunk = {{0, 0.3}, {1.0, 0.2}, {2.6, 0.16}}, .trunk_rings = 3,
                         .crown = {{1.9, 0.0}, {2.3, 1.5}, {3.2, 2.3}, {4.3, 2.4}, {5.2, 1.7}, {5.8, 0.8},
                                   {6.0, 0.0}},
-                        .crown_rings = 7};
+                        .crown_rings = 7, .rough = 0.3};
 // Palm: a tall bare trunk under a crown of drooping fronds.
 const Tree PALM = {.trunk = {{0, 0.26}, {8.3, 0.16}}, .trunk_rings = 2,
-                   .crown = {{6.6, 0.0}, {6.8, 2.9}, {7.8, 2.6}, {8.7, 1.5}, {9.0, 0.0}}, .crown_rings = 5};
-const Tree SHRUB = {.crown = {{0, 0.9}, {0.5, 1.2}, {1.1, 0.9}, {1.4, 0.0}}, .crown_rings = 4};
+                   .crown = {{6.2, 0.0}, {6.6, 3.2}, {7.8, 2.8}, {8.8, 1.5}, {9.1, 0.0}}, .crown_rings = 5,
+                   .rough = 0.2, .fronds = 0.55};
+const Tree SHRUB = {.crown = {{0, 0.9}, {0.5, 1.2}, {1.1, 0.9}, {1.4, 0.0}}, .crown_rings = 4, .rough = 0.3};
+
+// Foliage is no smooth solid. Each point of the outline stands a little in
+// or out of it, so that the faces between them catch the light each its own
+// way, and each face is a shade of its own: clumps of leaves, some in
+// shadow. No two trees are rough the same way: `variety` tells them apart.
+// Fronds and boughs stand out one by one: every other point around the
+// outline is drawn in toward the trunk.
+static const double DAPPLE = 0.35; // how far apart the shades of two faces may be, as a share
+enum { CROWN_SIDES = 8 };
+
+static void crown(Frame *f, const Tree *kind, Pose pose, double scale, double variety, Vec leaf) {
+    double which = floor(variety * 1000);
+    Vec point[MOST_CROWN_RINGS][CROWN_SIDES + 1];
+    for (int r = 0; r < kind->crown_rings; r++) {
+        for (int k = 0; k < CROWN_SIDES; k++) {
+            double around = (variety + (double)k / CROWN_SIDES) * TWO_PI;
+            double radius = kind->crown[r].radius * scale * (k % 2 ? 1 - kind->fronds : 1) *
+                            (1 + kind->rough * (2 * scatter(which + r * CROWN_SIDES + k, 41) - 1));
+            point[r][k] = place(pose, radius * cos(around), kind->crown[r].y * scale, radius * sin(around));
+        }
+        point[r][CROWN_SIDES] = point[r][0];
+    }
+    for (int r = 0; r + 1 < kind->crown_rings; r++)
+        for (int k = 0; k < CROWN_SIDES; k++) {
+            double shadow = 1 - DAPPLE * scatter(which + r * CROWN_SIDES + k, 43);
+            quad(f, point[r][k], point[r][k + 1], point[r + 1][k + 1], point[r + 1][k], mul(leaf, shadow), 0);
+        }
+}
 
 void tree(Frame *f, const Tree *kind, Pose pose, double scale, double variety, Vec color) {
     if (kind->trunk_rings) lathe(f, pose, kind->trunk, kind->trunk_rings, scale, 0, BARK);
-    lathe(f, pose, kind->crown, kind->crown_rings, scale, variety * TWO_PI, shade(color, variety));
+    crown(f, kind, pose, scale, variety, shade(color, variety));
 }
 
 void plant(Frame *f, World *w, int i, int side, const Planting *p) {

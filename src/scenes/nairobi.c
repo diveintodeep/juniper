@@ -9,7 +9,7 @@
 // Acacia: a bare trunk under a wide, flat crown.
 static const Tree ACACIA = {.trunk = {{0, 0.28}, {3.7, 0.16}}, .trunk_rings = 2,
                             .crown = {{3.5, 0.0}, {3.8, 3.3}, {4.4, 3.7}, {4.9, 2.4}, {5.1, 0.0}},
-                            .crown_rings = 5};
+                            .crown_rings = 5, .rough = 0.25};
 
 static void giraffe(Frame *f, Pose pose) {
     static const Vec HIDE = {0.62, 0.45, 0.18};

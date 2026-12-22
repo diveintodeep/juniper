@@ -36,6 +36,8 @@ typedef struct {
     int trunk_rings; // 0: no trunk shows
     Ring crown[MOST_CROWN_RINGS];
     int crown_rings;
+    double rough; // how far, as a share of its radius, the foliage stands in and out of the outline
+    double fronds; // how far, as a share of its radius, the crown is drawn in between its fronds or boughs
 } Tree;
 extern const Tree CONIFER, BROADLEAF, PALM, SHRUB;
 
