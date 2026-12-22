@@ -68,6 +68,13 @@ static char *put_character(char *out, unsigned code) {
     return out;
 }
 
+// What follows the `mark` that `text` goes on with, spaces aside, or NULL if
+// it goes on with something else.
+static const char *after(const char *text, char mark) {
+    text += strspn(text, " ");
+    return *text == mark ? text + 1 + strspn(text + 1, " ") : NULL;
+}
+
 // A frame is a line: [seconds, "o", "what was written"]. Lines that say
 // something else, as what was typed, are passed over. What was written is
 // the text of a JSON string, never longer than the line it is in.
@@ -80,12 +87,13 @@ int next_frame(FILE *recording, double *seconds, char **written, size_t *length)
     while (!found && (read = getline(&line, &room, recording)) > 0) {
         char *at;
         *seconds = strtod(line + 1, &at);
-        const char *text = line[0] == '[' ? strstr(at, "\"o\", \"") : NULL;
-        if (!text) continue;
+        const char *kind = line[0] == '[' ? after(at, ',') : NULL;
+        const char *text = kind && !strncmp(kind, "\"o\"", 3) ? after(kind + 3, ',') : NULL;
+        if (!text || *text != '"') continue;
         char *bigger = realloc(*written, (size_t)read + 1);
         if (!bigger) break;
         char *out = *written = bigger;
-        for (text += 6; *text && *text != '"'; text++) {
+        for (text++; *text && *text != '"'; text++) {
             const char *stands = *text == '\\' ? strchr(ESCAPED, text[1]) : NULL;
             if (*text != '\\') {
                 *out++ = *text;

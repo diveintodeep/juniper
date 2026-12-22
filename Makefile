@@ -22,9 +22,13 @@ tests/camera_test: tests/camera_test.c $(PARTS) $(HEADERS)
 tests/settings_test: tests/settings_test.c $(PARTS) $(HEADERS)
 	$(CC) $(CFLAGS) -o $@ tests/settings_test.c $(PARTS) $(LIBS)
 
+tests/recording_test: tests/recording_test.c $(addprefix src/,recording.c recording.h files.h)
+	$(CC) $(CFLAGS) -o $@ tests/recording_test.c src/recording.c
+
 .PHONY: test glyphs clean install uninstall
-test: tests/traffic_test tests/text_test tests/camera_test tests/settings_test
+test: tests/traffic_test tests/text_test tests/camera_test tests/settings_test tests/recording_test
 	./tests/text_test
+	./tests/recording_test
 	./tests/settings_test
 	./tests/camera_test
 	./tests/traffic_test
@@ -36,7 +40,7 @@ glyphs:
 	mv src/glyphs.inc.new src/glyphs.inc
 
 clean:
-	rm -f juniper tests/traffic_test tests/text_test tests/camera_test tests/settings_test
+	rm -f juniper tests/traffic_test tests/text_test tests/camera_test tests/settings_test tests/recording_test
 
 # Where "make install" puts the program: PREFIX/bin/juniper, and what the
 # screensaver needs beside it in PREFIX/lib/juniper. Packagers stage it under

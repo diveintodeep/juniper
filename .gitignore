@@ -5,3 +5,4 @@ tests/camera_test
 tests/settings_test
 # Pictures saved with "s", and recordings.
 *.cast
+tests/recording_test
